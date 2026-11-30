@@ -30,7 +30,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: SpillwaveSolutions/second-brain-core
-          ref: 83a5795d2c587aa05d28ae9a8fd20251788a4bec
+          ref: b7fe2d66384ce43ce60f7e0fe50c5f1d504656b9
           path: .recall-peer
           persist-credentials: false
       - name: Verify both recall routes offline
