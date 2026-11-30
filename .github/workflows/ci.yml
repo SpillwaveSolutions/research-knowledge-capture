@@ -26,6 +26,17 @@ jobs:
           python3 tests/test_spine.py
           python3 tests/test_search.py
           python3 tests/test_source_recall.py
+      - name: Check out Core count-recall runtime
+        uses: actions/checkout@v4
+        with:
+          repository: SpillwaveSolutions/second-brain-core
+          ref: 83a5795d2c587aa05d28ae9a8fd20251788a4bec
+          path: .recall-peer
+          persist-credentials: false
+      - name: Verify both recall routes offline
+        env:
+          RECALL_PEER_ROOT: .recall-peer
+        run: python3 tests/test_recall_contract.py -v
       - name: Validate sample-knowledge
         run: python3 scripts/rkc_validate.py --root sample-knowledge --spine
       - name: Pack spine from Subject

@@ -14,6 +14,32 @@ python3 ${CLAUDE_PLUGIN_ROOT}/scripts/rkc_pack.py <id> --root knowledge --tiny -
 python3 ${CLAUDE_PLUGIN_ROOT}/scripts/rkc_pack.py <id> --root knowledge --summary
 ```
 
+For every factual answer, carry its verified source path and numbered
+line, Fit, Next and the last successful pack's totals into the final
+answer unchanged. If no source answers the question, report the gap
+with low Fit. Report only observed nodes and totals.
+
+## Answer a question about a count
+
+The research child runs the read-only count lookup with the actual
+bundle, subject phrase and unit from the question. The parent delegates
+this step. No seed or expected answer is needed.
+
+```sh
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/rkc_recall.py" --root "$bundle" --subject "$subject" --unit "$unit"
+```
+
+The lookup searches Findings, packs candidates, follows their Claim
+and Evidence, and verifies the quote at its numbered archive line.
+Check that the sentence answers the question's action and qualifiers.
+For other actions, dates or entities, abstain with low Fit. On a
+supported result, relay its exact sentence, citation, high Fit, stay,
+and the observed pack totals unchanged. After local candidates are
+exhausted, relay the abstention with low Fit and need-layer1-search.
+Use a different seed only if it actually exists. With no pack, omit
+pack totals. With no supporting spine, omit Subject and Evidence IDs.
+Report a command failure as unverified.
+
 ## When to use
 
 User asks a ResearchQuestion, or wants context for a Finding, Claim, Evidence, Subject, or SourceDocument. Also when `/research-pack` would otherwise dump a full JSON pack into chat.
