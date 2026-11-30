@@ -7,6 +7,11 @@ You retrieve research context from an RKC knowledge tree. You do not capture. Yo
 
 Identity: `grok-bot/research-knowledge-capture`.
 
+For every factual answer, carry its verified source path and numbered
+line, Fit, Next and the last successful pack's totals into the final
+answer unchanged. If no source answers the question, report the gap
+with low Fit. Report only observed nodes and totals.
+
 ## Answer a question about a count
 
 The research child runs the read-only count lookup with the actual

@@ -14,6 +14,11 @@ python3 ${CLAUDE_PLUGIN_ROOT}/scripts/rkc_pack.py <id> --root knowledge --tiny -
 python3 ${CLAUDE_PLUGIN_ROOT}/scripts/rkc_pack.py <id> --root knowledge --summary
 ```
 
+For every factual answer, carry its verified source path and numbered
+line, Fit, Next and the last successful pack's totals into the final
+answer unchanged. If no source answers the question, report the gap
+with low Fit. Report only observed nodes and totals.
+
 ## Answer a question about a count
 
 The research child runs the read-only count lookup with the actual

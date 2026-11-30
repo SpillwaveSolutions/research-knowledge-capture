@@ -1,0 +1,14 @@
+{
+  "keys": {
+    "cdf54ee47872e356d52f829c641ddb4eec6476d206295a3670425601e1868769": {
+      "asset_path": "research/source-assets/9df037ff64d9e89a6f41e7eaf5025e21dd24988684da4c46d980d7e51fe815c2/original.md",
+      "ingest_key": "cdf54ee47872e356d52f829c641ddb4eec6476d206295a3670425601e1868769",
+      "ingest_version": "2",
+      "prompt_hash": "",
+      "sha256": "9df037ff64d9e89a6f41e7eaf5025e21dd24988684da4c46d980d7e51fe815c2",
+      "source_id": "source.cobalt-beacon.01M8MC7B0S28GFHF8R59561JQW",
+      "task_id": "task.cobalt-beacon.01M8MC7B0SE3PWF72PHH02H6CZ"
+    }
+  },
+  "version": 1
+}

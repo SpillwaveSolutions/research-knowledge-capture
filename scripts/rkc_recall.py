@@ -18,13 +18,16 @@ def targets(node, relation):
 
 def archived_count(root, evidence, subject, unit):
     loc = evidence.get("locator") or {}
-    if evidence.get("verbatim") is not True or loc.get("variant") != "line_range":
+    if not isinstance(loc, dict) or evidence.get("verbatim") is not True or loc.get("variant") != "line_range":
         return None
     digest = str(evidence.get("source_hash", "")).removeprefix("sha256:")
     if not re.fullmatch("[0-9a-f]{64}", digest):
         return None
     archive = root / "research" / "source-assets" / digest
-    file = (root / loc.get("asset_path", "")).resolve()
+    asset_path = loc.get("asset_path")
+    if not isinstance(asset_path, str) or not asset_path:
+        return None
+    file = (root / asset_path).resolve()
     if not file.is_relative_to(archive) or not file.is_file():
         return None
     data = file.read_bytes()
@@ -45,7 +48,11 @@ def archived_count(root, evidence, subject, unit):
 
 def recall(root, subject, unit):
     card = dict(answer=ABSTENTION, source=None, fit="low", next="need-layer1-search", pack=None)
-    hits, _ = search(root, f"{subject} {unit}", types=["Finding"])
+    # One extra candidate distinguishes an exhausted search from truncated results.
+    hits, _ = search(root, f"{subject} {unit}", types=["Finding"], limit=6)
+    if len(hits) > 5:
+        card["next"] = "deepen"
+        return card
     matches = {}
     for hit in hits:
         if hit["status"] in {"rejected", "superseded"}:
