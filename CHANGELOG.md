@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.3.0 (2026-12-05)
+
+Answer from the archived dumps, per report. New `scripts/rkc_sections.py`.
+
+### Improvements
+
+- **`rkc_sections.py "<question>" --root <knowledge>`** ranks short sections of the archived source assets behind every `SourceDocument` and returns them with `asset_path:start-end` citations. It reads only those sections, never whole dumps.
+- **Reference noise is stripped before sections are cut.** "Sources used", "References" and similar sections, footnote definitions, numbered link lists, link URLs and footnote markers no longer compete with content. On the largest test dump this removed about half of the text. Line numbers still point into the unchanged asset.
+- **Heading-aware sections of at most ~1,500 characters.** Each section is scored with its report title, vendor and heading path as search-only text.
+- **Report attribution.** A question that names a report ("per Gemini", "the Grok Build report", "Gemini's") reads only that report. Wording like "Do Gemini and the ledger agree" now counts as naming both reports.
+- **Per-report reading for disagreement questions.** When a question asks whether reports agree, differ or match, the script returns the best 3 sections of each candidate report (the named ones, or every report when none is named) instead of one global top 5. Within a report it prefers sections that contain the question's subject words. `--per-report 0` turns this off.
+- `research-retriever` and the `research-retrieve` skill gain an "Answer from the dump sections" rung, used for numbers, versions, dates and attributed quotes, for agree/differ questions, and when no Finding answers. The retriever is told to say when reports differ and to attribute each value.
+- Tests: `tests/test_sections.py` (10 tests: reference stripping keeps line numbers, citations match asset lines, attribution filter, both sides of a two-report disagreement, unnamed disagreement reads every report, CLI JSON, sample bundle). Added to CI and `tools/ci-local.sh`.
+
+### Methodology
+
+These changes came out of the second-brain retrieval lab's loop engineering on a real research corpus: six deep-research reports on one topic (ChatGPT, Claude, Gemini, Grok Build, Grok Heavy, Grok Bot), plus a claim and source ledger.
+
+- **Frozen questions.** 42 fact questions grounded in the source text (30 train, 12 holdout) and 7 two-report disagreement questions used for tuning. A **sealed holdout** of 10 fresh disagreement questions was written from the source text before any loop step and scored only once, at the end. Three of the first holdout drafts duplicated training facts. They were caught before any loop decision, then rewritten or dropped. Each holdout question is tagged as clean or related to a tuning subject.
+- **One change at a time.** Every candidate change was scored on the tuning set with a free proxy: are all of the answer's key terms in the context the reader would see? Earlier runs showed this proxy matches judged scores within 0.02. A change was kept only if it raised the score, or tied it with fewer tokens. A loop stopped after 3 non-improvements in a row. Kept, in order: report attribution with "A and B" wording, per-report reading (2, then 3 sections), subject anchoring, reference stripping, heading-path scoring, and 1,500-character sections. Not kept: table rows as their own sections, ledger rows as items, a two-report add-on pass, more chunks, and a per-report cap.
+- **Blind judge, separate from the builder.** Claude Haiku 5.5 answered from the retrieved context only. A separate Claude Sonnet 5.5 judge saw only the question, the reference answer and the candidate answer, with items shuffled under opaque ids. For a disagreement question, full credit required both values, each attributed to its report. Both models ran as Claude Code subagents, with no metered API calls.
+- **Before and after** (lab winner, judged):
+
+  | Set | Before | After |
+  |---|---|---|
+  | Sealed holdout, all 22 questions | 0.705 | 0.932 |
+  | Holdout facts (12) | 0.833 | 0.917 |
+  | Holdout disagreements (10) | 0.55 | 0.95 |
+  | Tuning facts (30), mean of runs | 0.967 (2 runs) | 0.967 (3 runs) |
+  | Tuning disagreements (7) | 0.21 (2 runs) | 0.91 (3 runs: 1.00, 0.79, 0.93) |
+  | Context tokens per question (holdout) | 6.7k | 9.3k |
+
+  For comparison, the claim-only RKC tree scored 0.567 on the same training facts.
+- **This plugin's implementation** was checked on the same frozen questions with the proxy, by the share of questions whose answer terms all reach the reader. Training facts scored 1.000 at 4.2k tokens, tuning disagreements 1.000 at 9.8k, holdout facts 1.000 at 3.2k, and holdout disagreements 0.80 at 7.0k. The plugin reads no summaries, so it uses fewer tokens than the lab harness. The two holdout misses were not tuned on.
+- **Cost.** All the extra tokens are spent on agree/differ questions, which read up to 3 sections per report. Ordinary questions read 5 sections. The eval itself used about 4.6M Haiku and 0.45M Sonnet subagent tokens, on a flat-rate subscription.
+- **Known gaps.** Answerers sometimes say "broadly agree" when two reports give close but different values. The retriever text now tells them not to, but that change is not yet measured. Two holdout facts (one Codex hook change, one skill count) were still NOT FOUND.
+
 ## 0.2.13 (2026-11-06)
 
 Set resources from a looked-up list.

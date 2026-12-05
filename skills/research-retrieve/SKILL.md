@@ -19,6 +19,26 @@ line, Fit, Next and the last successful pack's totals into the final
 answer unchanged. If no source answers the question, report the gap
 with low Fit. Report only observed nodes and totals.
 
+## Answer from the dump sections (0.3.0)
+
+Use this rung when the question asks for a number, a version, a date or a
+quote attributed to a report ("per Gemini", "the Grok Build report"), when it
+asks whether reports agree, differ or match, or when no Finding answers it.
+Claims keep only the terms the extractor kept; the archived dumps keep all of
+them.
+
+```sh
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/rkc_sections.py" "<question as asked>" --root "$bundle" --json
+```
+
+The script reads only the reports the question names. On an agree, differ or
+match question it returns the best 3 sections of each candidate report
+(`mode: per-report`), so both sides of a disagreement reach you. Read the
+returned sections only; do not open whole dumps. When the reports give
+different values, say they differ and attribute each value to its report.
+Cite each value as `asset_path:start-end` from the result. If no section
+answers, say so with low Fit and `need-layer1-search`.
+
 ## Answer a question about a count
 
 The research child runs the read-only count lookup with the actual
