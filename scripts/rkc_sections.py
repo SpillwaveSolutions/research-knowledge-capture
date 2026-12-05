@@ -8,7 +8,7 @@ SourceDocument, splits them into short sections, and ranks the sections for a
 question. Everything is computed in Python at query time. Nothing is indexed
 or written. No Chroma, Kuzu, or SQLite.
 
-Retrieval recipe (measured on a six-report research corpus, see CHANGELOG 0.3.0):
+Retrieval recipe (measured on a six-report research corpus, see CHANGELOG 0.3.0 and 0.3.1):
 
 1. Reference lists ("Sources used", "References", ...), link URLs and footnote
    markers are stripped before sections are cut.
@@ -18,7 +18,12 @@ Retrieval recipe (measured on a six-report research corpus, see CHANGELOG 0.3.0)
    Build report", "Do Gemini and the ledger agree") reads only those reports.
 4. A question that asks whether reports agree, differ or match reads the best
    N sections of EACH candidate report (default 3), preferring sections that
-   contain the question's subject words. Other questions read the global top 5.
+   contain the question's subject words. A section's subject includes its
+   heading path and the bold lead-in of its block ("**Matt Pocock: ...**"), so
+   a section cut mid-block still counts as being about that pack. Among
+   sections that name the subject equally well, the one that also holds the
+   asked facet (commit, forks, stars, version, created) comes first.
+   Other questions read the global top 5.
 
 Usage:
   python3 scripts/rkc_sections.py "Do Gemini and the ledger agree on the pstack version?" --root knowledge --json
@@ -121,6 +126,7 @@ class Section:
     heading: str
     text: str
     toks: list[str] = field(default_factory=list)
+    ctx: str = ""  # heading path + bold lead-in entity, lowercased
 
 
 @dataclass
@@ -131,6 +137,26 @@ class Source:
     asset_path: str
     names: set[str]
     sections: list[Section] = field(default_factory=list)
+
+
+_LEAD = re.compile(r"^\s*(?:[-*]\s+)?\*\*([^*]{3,80}?)[.:]?\*\*")
+
+
+def leads(lines: list[str]) -> list[str]:
+    """The bold lead-in ("**Matt Pocock: alignment first.** ...") in force at each
+    line, reset at every heading. A section cut mid-block keeps the entity
+    the block is about even when its own text never names it."""
+    out, cur = [], ""
+    for ln in lines:
+        if _HEAD.match(ln):
+            cur = ""
+        else:
+            m = _LEAD.match(ln)
+            if m and not re.match(r"(strengths|weaknesses|popularity|risks?|verdict|bottom line|summary)\b",
+                                  m.group(1).strip(), re.I):
+                cur = m.group(1).strip()
+        out.append(cur)
+    return out
 
 
 def _cut(lines: list[str], cap: int) -> list[tuple[int, int, str]]:
@@ -197,6 +223,7 @@ def load_sources(root: Path, cap: int = SECTION_CHARS) -> list[Source]:
         raw = file.read_text(encoding="utf-8", errors="replace")
         lines = _strip(raw).split("\n")
         raw_lines = raw.split("\n")
+        lead = leads(lines)
         for s, e, head in _cut(lines, cap):
             while e > s and not lines[e - 1].strip():
                 e -= 1
@@ -205,6 +232,7 @@ def load_sources(root: Path, cap: int = SECTION_CHARS) -> list[Source]:
             if not clean.strip():
                 continue
             sec = Section(src, s, e, head, text)
+            sec.ctx = f"{head} {lead[s - 1]}".lower()
             sec.toks = tokens(f"{clean} {src.title} {src.vendor} {head}")
             src.sections.append(sec)
         out.append(src)
@@ -232,6 +260,22 @@ def anchor_terms(question: str, sources: list[Source]) -> list[str]:
     return [w for w in words if len(w) >= 4 and w not in _GENERIC and w not in names]
 
 
+_FACETS = {"commit": ("commit",), "fork": ("fork",), "star": ("star",), "version": ("version", "v0.", "v1."),
+           "release": ("release",), "creat": ("created", "creation"), "licen": ("licen",),
+           "skill": ("skill",), "install": ("install",), "contributor": ("contributor",)}
+
+
+def facet_terms(question: str, sources: list[Source], anchors: list[str]) -> list[str]:
+    """Non-entity words that name WHAT is asked (commit, forks, stars, version).
+    They are generic for naming a report but decide which section holds the value."""
+    q = question.lower()
+    out: list[str] = []
+    for key, forms in _FACETS.items():
+        if re.search(r"(?<![-/])\b" + key, q):  # not the "skills" inside agent-skills
+            out += [f for f in forms if f not in anchors]
+    return out
+
+
 def bm25(sections: list[Section], query: list[str], k1: float = 1.5, b: float = 0.75) -> dict[int, float]:
     n = len(sections)
     if not n:
@@ -255,7 +299,7 @@ def bm25(sections: list[Section], query: list[str], k1: float = 1.5, b: float = 
 
 
 def find_sections(root: Path, question: str, *, top_k: int = TOP_K, per_report: int = PER_REPORT,
-                  cap: int = SECTION_CHARS) -> dict[str, Any]:
+                  cap: int = SECTION_CHARS, anchor_ctx: bool = True, facet: bool = True) -> dict[str, Any]:
     sources = load_sources(root, cap)
     named = named_sources(question, sources)
     disagree = bool(DISAGREE_RE.search(question)) and per_report > 0
@@ -269,11 +313,19 @@ def find_sections(root: Path, question: str, *, top_k: int = TOP_K, per_report: 
     order = [i for i in order if sc.get(i, 0.0) > 0]
     if disagree:
         anc = anchor_terms(question, sources)
+        fac = facet_terms(question, sources, anc)
         picked: list[int] = []
         for src in pool_src:
             cand = [i for i in order if pool[i].source is src]
             if anc:
-                cand.sort(key=lambda i: -sum(a in pool[i].text.lower() for a in anc))  # stable: keeps BM25 order
+                def rank(i: int) -> tuple[int, int]:
+                    body = pool[i].text.lower() + (" " + pool[i].ctx if anchor_ctx else "")
+                    r = sum(a in body for a in anc)
+                    # the facet (commit, forks, created) only breaks ties between
+                    # sections that name the subject equally well
+                    f = sum(x in body for x in fac) if facet and r else 0
+                    return (-r, -f)
+                cand.sort(key=rank)  # stable: keeps BM25 order
             picked += cand[:per_report]
         mode = "per-report"
     else:

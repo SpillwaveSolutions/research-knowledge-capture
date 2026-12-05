@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""rkc_sections: per-report section retrieval over archived dumps (0.3.0).
+"""rkc_sections: per-report section retrieval over archived dumps (0.3.0, 0.3.1).
 
 Fixture reports are Northstar / Lumenfield fiction. Two reports disagree on
 the weekly false-alert count, so a disagreement question must reach both.
@@ -58,6 +58,23 @@ OTHER = """# Harbor transit memo
 Harbor ferries carried 2,400 riders a day in August.
 """
 
+PROFILES = """# Claude field notes
+
+## Overview
+
+The Lumenfield detector firmware is reviewed below with the other stations.
+
+## Station profiles
+
+**Lumenfield detector: civic loop.** The detector watches the civic loop and
+pages the night desk. It is the busiest station in the network by far.
+
+The release train moves fast: commit `ab12cd3` landed on December 4 and
+tagged the new firmware.
+
+**Harbor gauge: tide watch.** The gauge reads tide height every minute.
+"""
+
 
 def _write_source(root: Path, slug: str, vendor: str, filename: str, title: str, text: str) -> None:
     digest = hashlib.sha256(text.encode()).hexdigest()
@@ -89,6 +106,7 @@ class SectionTests(unittest.TestCase):
         _write_source(self.root, "LUMEN", "gemini", "gemini.md", "Lumenfield review", LUMEN)
         _write_source(self.root, "NORTH", "grok", "grok-build.md", "Northstar audit", NORTH)
         _write_source(self.root, "HARBOR", "chatgpt", "chatgpt.md", "Harbor memo", OTHER)
+        _write_source(self.root, "NOTES", "claude", "claude-research.md", "Field notes", PROFILES)
 
     def tearDown(self) -> None:
         self.tmp.cleanup()
@@ -154,6 +172,18 @@ class SectionTests(unittest.TestCase):
         data = json.loads(buf.getvalue())
         self.assertEqual(data["mode"], "per-report")
         self.assertTrue(all(":" in r["path"] for r in data["results"]))
+
+    def test_section_keeps_its_block_subject_and_facet_breaks_ties(self):
+        # 0.3.1: the commit paragraph never names Lumenfield, but its block's bold
+        # lead-in does; the facet "commit" puts it ahead of the overview.
+        q = "Do Claude Research and Gemini agree on the Lumenfield detector firmware commit?"
+        card = find_sections(self.root, q, per_report=1, cap=120)
+        notes = [r for r in card["results"] if r["source"] == "source.loop-policy.NOTES"]
+        self.assertEqual(len(notes), 1)
+        self.assertIn("ab12cd3", notes[0]["text"])
+        old = find_sections(self.root, q, per_report=1, cap=120, anchor_ctx=False, facet=False)
+        old_notes = [r for r in old["results"] if r["source"] == "source.loop-policy.NOTES"]
+        self.assertNotIn("ab12cd3", old_notes[0]["text"])
 
     def test_sample_knowledge_runs(self):
         card = find_sections(REPO / "sample-knowledge", "false civic alerts")

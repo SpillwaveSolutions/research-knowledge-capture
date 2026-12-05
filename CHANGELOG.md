@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.3.1 (2026-12-05)
+
+Close the disagreement gap between the 0.3.0 plugin and the lab winner.
+
+### Improvements
+
+- **Sections keep the subject of their block.** A long block such as "Detailed pack profiles" is cut into several sections, and a later section often holds the value (a commit, a fork count) without naming the pack it belongs to. Each section now carries its heading path plus the bold lead-in of its block ("**Matt Pocock: ...**") as its subject, so on agree/differ questions it still counts as being about that pack.
+- **The asked facet breaks ties.** Within each report, sections are ranked by how well they name the question's subject first. Among equally good sections, the one that also holds the asked facet (commit, forks, stars, version, release, created, license, installs, contributors) comes first. A facet never outranks a subject match. Both behaviors are on by default; `find_sections(..., anchor_ctx=False, facet=False)` restores 0.3.0 ordering.
+- **Strict verdict rule for agree/differ answers.** `research-retriever` and the `research-retrieve` skill now state each report's value, then say "they differ" whenever the values are not identical (rounding, snapshot or date included), give the gap, and never write "roughly agree" or "broadly agree".
+- Tests: `test_section_keeps_its_block_subject_and_facet_breaks_ties` (a fiction report whose commit paragraph never names its station; 0.3.0 ordering misses it, 0.3.1 finds it).
+
+### Methodology
+
+Same corpus, frozen questions and blind judge as 0.3.0, run on the plugin code itself instead of the lab harness.
+
+- **Diagnosis first.** Both 0.3.0 misses on the disagreement holdout (a latest-commit question and a fork-count question) had the right section in the report but ranked below 3 others, because the value's paragraph did not name the pack and per-report ordering rewarded sections that did.
+- **Question sets.** The 0.3.0 disagreement holdout (10 questions) became a tuning set, disclosed as such. A fresh sealed set of 6 two-report questions was written from the source text before any loop step. One of them (sepe01) was examined after it regressed an intermediate version, so it moved to tuning, and a second fresh sealed set of 4 questions was written before the final confirm. Sealed for the confirm: 12 holdout facts, 5 + 4 fresh disagreement questions (21 in all).
+- **One change at a time, proxy first.** Each change was scored on the tuning sets (30 facts, 8 disagreement tuning questions, 10 former-holdout disagreement questions) with the free proxy (all answer key terms reach the reader). Not kept: a separate per-section keyword BM25 field (entities, products, identifiers, numbers, code terms, heading path) at weights 0.5, 1 and 2 (tied or worse: 44, 42 and 39 of 47), a two-keyword co-occurrence boost (44/47), query stopword removal (44/47), and a report-name dedupe (45/47, no change). Kept: block subject (46/47), then block subject plus facet tiebreak (47/47). The first facet version let the facet outrank the subject and regressed sepe01; it was changed to a pure tiebreak.
+- **Blind judge, separate from the builder.** Claude Haiku 5.5 answered from the retrieved context only; a separate Claude Sonnet 5.5 judge saw only question, reference answer and candidate answer, shuffled under opaque ids. Full credit on a disagreement question needs both values, each attributed to its report, and a verdict consistent with the reference.
+- **Before and after** (judged):
+
+  | Set | 0.3.0 retrieval | 0.3.1 retrieval | 0.3.1 retrieval + verdict rule |
+  |---|---|---|---|
+  | Former holdout disagreements (10, now tuning) | 0.75 | 0.90 | 1.00 |
+  | Sealed, all 21 | 0.833 | 0.833 / 0.881 * | 0.952 |
+  | Sealed holdout facts (12) | 0.917 | 0.917 / 1.00 * | 1.00 |
+  | Sealed fresh disagreements (5 + 4) | 0.72 | 0.72 / 0.72 * | 0.89 |
+  | Context tokens, disagreement questions | 7.0k | 7.1k | 7.1k |
+
+  \* Two judged runs with different answer prompts (round 1 generic, round 2 the 0.3.0 retriever wording). The lab winner scored 0.95 on the former holdout disagreements.
+- **Cost.** Retrieval tokens are unchanged within 2%. The eval used about 1.7M Haiku and 0.2M Sonnet subagent tokens, on a flat-rate subscription, with no metered API calls.
+- **Known gaps.** Three sealed questions still lose one side because the report's value is not in its top 3 sections (a pstack skill count in Claude Research, a star count in Grokbot, and a question worded "give the same", which does not trigger per-report mode). They were not tuned on and are the next loop's starting point.
+
 ## 0.3.0 (2026-12-05)
 
 Answer from the archived dumps, per report. New `scripts/rkc_sections.py`.
