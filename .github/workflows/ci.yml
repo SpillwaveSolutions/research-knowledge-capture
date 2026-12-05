@@ -25,6 +25,7 @@ jobs:
           python3 tests/test_bulk_fixes.py
           python3 tests/test_spine.py
           python3 tests/test_search.py
+          python3 tests/test_sections.py
           python3 tests/test_source_recall.py
       - name: Check out Core count-recall runtime
         uses: actions/checkout@v4

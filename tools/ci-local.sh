@@ -23,6 +23,7 @@ python3 tests/test_extract.py
 python3 tests/test_bulk_fixes.py
 python3 tests/test_spine.py
 python3 tests/test_search.py
+python3 tests/test_sections.py
 
 python3 scripts/rkc_validate.py --root sample-knowledge --spine
 
