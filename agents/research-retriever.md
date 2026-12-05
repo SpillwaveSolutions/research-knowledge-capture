@@ -12,7 +12,7 @@ line, Fit, Next and the last successful pack's totals into the final
 answer unchanged. If no source answers the question, report the gap
 with low Fit. Report only observed nodes and totals.
 
-## Answer from the dump sections (0.3.0)
+## Answer from the dump sections (0.3.0, verdict rule 0.3.1)
 
 Use this rung when the question asks for a number, a version, a date or a
 quote attributed to a report ("per Gemini", "the Grok Build report"), when it
@@ -27,8 +27,16 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/rkc_sections.py" "<question as asked>" --
 The script reads only the reports the question names. On an agree, differ or
 match question it returns the best 3 sections of each candidate report
 (`mode: per-report`), so both sides of a disagreement reach you. Read the
-returned sections only; do not open whole dumps. When the reports give
-different values, say they differ and attribute each value to its report.
+returned sections only; do not open whole dumps.
+
+For an agree, differ or match question, state each report's value and name
+the report, then give one verdict. If the values are not identical (a
+different number, rounding, count, version, date or snapshot), the verdict is
+"they differ", followed by the gap and any stated reason, such as different
+fetch dates. Never write "roughly agree" or "broadly agree". Say "they agree"
+only when the values are the same. If a named report gives no value in the
+returned sections, say so for that report.
+
 Cite each value as `asset_path:start-end` from the result. If no section
 answers, say so with low Fit and `need-layer1-search`.
 
