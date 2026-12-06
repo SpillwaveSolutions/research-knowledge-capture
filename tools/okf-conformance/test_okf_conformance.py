@@ -68,6 +68,15 @@ class ConformanceTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertIn("E002", r.stdout)
 
+    def test_file_mode_honors_the_baseline(self):
+        (self.bundle / "bad.md").write_text(BAD)
+        run("bundle", "--baseline", str(self.baseline), "--update", cwd=self.dir)
+        r = run("bundle", "--file", str(self.bundle / "bad.md"), "--baseline", str(self.baseline), cwd=self.dir)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        (self.bundle / "worse.md").write_text(BAD)
+        r = run("bundle", "--file", str(self.bundle / "worse.md"), "--baseline", str(self.baseline), cwd=self.dir)
+        self.assertEqual(r.returncode, 1, r.stdout)
+
     def test_vendored_validator_is_the_pinned_copy(self):
         import hashlib
 

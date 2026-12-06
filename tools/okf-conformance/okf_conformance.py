@@ -14,9 +14,11 @@ Two modes:
     be tightened with --update.
 
   File mode (post-edit hook):
-      okf_conformance.py BUNDLE --file PATH
+      okf_conformance.py BUNDLE --file PATH [--baseline FILE] [--report-only]
     Fails (exit 1) only when the touched file itself has an error finding.
-    Existing findings in other files never block an edit. With --report-only
+    Existing findings in other files never block an edit. With --baseline,
+    an error the baseline already lists for that file does not block either.
+    With --report-only
     the errors are printed and the exit status is 0.
 
 Exit status: 0 ok, 1 new errors, 2 setup problem (for example no PyYAML).
@@ -64,7 +66,7 @@ def bundle_key(bundle: Path) -> str:
         return bundle.as_posix()
 
 
-def file_mode(bundle: Path, touched: str, report_only: bool = False) -> int:
+def file_mode(bundle: Path, touched: str, report_only: bool = False, baseline_path: Path | None = None) -> int:
     report = run_validator(bundle)
     if report is None:
         print("okf-conformance: skipped (validator could not run; install PyYAML to enable it)")
@@ -75,7 +77,11 @@ def file_mode(bundle: Path, touched: str, report_only: bool = False) -> int:
     except ValueError:
         rel = touched
     mine = [f for f in report["findings"] if f["path"] == rel]
-    errors = [f for f in mine if f["level"] == "error"]
+    known: set[str] = set()
+    if baseline_path and baseline_path.exists():
+        bundles = json.loads(baseline_path.read_text(encoding="utf-8")).get("bundles", {})
+        known = set(bundles.get(bundle_key(bundle), {}).get("errors", []))
+    errors = [f for f in mine if f["level"] == "error" and f"{f['path']} {f['code']}" not in known]
     for f in mine:
         print(f"okf-conformance: {f['path']}:{f['line']}: {f['level']} {f['code']} {f['message']}")
     if errors and report_only:
@@ -135,7 +141,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.file:
         if len(args.bundles) != 1:
             ap.error("--file takes exactly one bundle")
-        return file_mode(args.bundles[0], args.file, args.report_only)
+        return file_mode(args.bundles[0], args.file, args.report_only, args.baseline)
     if not args.baseline:
         ap.error("--baseline is required unless --file is given")
     return baseline_mode(args.bundles, args.baseline, args.update)
