@@ -1,0 +1,23 @@
+name: okf-conformance
+
+# OKF's own v0.3 validator, pinned in tools/okf-conformance (planning-board#367).
+# New errors fail. Warnings are reported. Known findings live in okf-baseline.json.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  okf-conformance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install PyYAML
+        run: pip install pyyaml
+      - name: Conformance tool tests
+        run: python3 tools/okf-conformance/test_okf_conformance.py
+      - name: OKF v0.3 validator against the baseline
+        run: python3 tools/okf-conformance/okf_conformance.py sample-knowledge --baseline okf-baseline.json
