@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.3.2 (2026-12-06)
+
+Follow-up reads: when the first sections leave a gap, the retriever searches again before answering.
+
+### Improvements
+
+- **`rkc_sections.py --exclude ASSET_PATH:START-END`** (repeatable) skips sections already read, so a follow-up search returns new text. `find_sections(..., exclude=...)` does the same in Python.
+- **Follow-up step in `research-retriever` and the `research-retrieve` skill**, the same shape as system-architecture-capture's code-question reader. After the first read the retriever checks whether every asked value is there, and for an agree/differ question one value from each report it names. If not, it runs up to 3 targeted searches that name the report, the subject and the facet ("pstack skill count, per Claude Research"), with `--limit 2 --per-report 1` and every section already read excluded. At most 2 follow-up rounds, then it answers from what it has.
+- Tests: `test_exclude_skips_sections_already_read` (Python and CLI).
+
+### Methodology
+
+Same corpus, question sets and blind judge as 0.3.1. The run went through the plugin's own `find_sections`, with a Claude Haiku 5.5 reader making the follow-up decisions, as the retriever would.
+
+- **Questions.** The 21 sealed questions (12 holdout facts, 5 + 4 fresh disagreement questions) and the 10 former-holdout disagreement questions now used for tuning. Nothing was tuned on the sealed questions in this step: the reader prompt was written once, before the run.
+- **Comparison.** The 0.3.1 answers (one read, strict verdict rule) and the 0.3.2 answers (one read plus follow-ups, same verdict rule) were shuffled together under opaque ids and graded by one Claude Sonnet 5.5 judge that saw only the question, the reference answer and the candidate answer.
+- **Before and after** (judged):
+
+  | Set | 0.3.1 | 0.3.2 |
+  |---|---|---|
+  | Disagreement questions, tuning (10) | 1.00 | 1.00 |
+  | Sealed holdout facts (12) | 1.00 | 1.00 |
+  | Sealed fresh disagreements (9) | 0.89 | 0.83 |
+  | Sealed, all 21 | 0.952 | 0.929 |
+  | Sealed, all 21, gold corrected * | 0.976 | 0.952 |
+  | Context tokens per question (mean of 31) | ~4.8k | ~5.9k |
+
+  \* One reference answer was wrong: Grokbot gives two star counts for addyosmani/agent-skills (117,638 on 15 Nov and 122,626 on 4 Dec), and the reference listed only the first. Both versions answered with 122,626 and the correct "they differ" verdict.
+- **What changed per question.** The reader asked for follow-ups on 6 of 31 questions (22 searches in all): 2 finished after one round, 4 used both. The follow-up found the missing side of the pstack skill-count question (Claude Research's 59), which 0.3.1 missed. The one 0.3.2 loss (an Addy Osmani skill-count question, 25 vs 26) had the same context as 0.3.1 and no follow-up; the reader answered "agree" where 0.3.1's reader answered "differ". That is answer-to-answer variance on identical context, not a retrieval change.
+- **Verdict.** Follow-ups fix the failure they target (one report's value missing) and cost about 1.2k extra tokens per question on average, all of it on the questions that trigger them. On this small sealed set the totals are within one question of each other, so the score gain is not yet proven. It is shipped because the capability matches SAC's reader and nothing regressed in retrieval.
+- **Cost.** About 0.8M Haiku and 0.1M Sonnet subagent tokens, on a flat-rate subscription, with no metered API calls.
+- **Still open.** A question worded "give the same" does not trigger per-report reading; the follow-up step covered it here.
+
 ## 0.3.1 (2026-12-05)
 
 Close the disagreement gap between the 0.3.0 plugin and the lab winner.

@@ -12,7 +12,7 @@ line, Fit, Next and the last successful pack's totals into the final
 answer unchanged. If no source answers the question, report the gap
 with low Fit. Report only observed nodes and totals.
 
-## Answer from the dump sections (0.3.0, verdict rule 0.3.1)
+## Answer from the dump sections (0.3.0; verdict rule 0.3.1; follow-ups 0.3.2)
 
 Use this rung when the question asks for a number, a version, a date or a
 quote attributed to a report ("per Gemini", "the Grok Build report"), when it
