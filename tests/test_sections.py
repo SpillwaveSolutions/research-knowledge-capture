@@ -185,6 +185,17 @@ class SectionTests(unittest.TestCase):
         old_notes = [r for r in old["results"] if r["source"] == "source.loop-policy.NOTES"]
         self.assertNotIn("ab12cd3", old_notes[0]["text"])
 
+    def test_exclude_skips_sections_already_read(self):
+        q = "How many false civic alerts per week, per Gemini?"
+        first = find_sections(self.root, q, top_k=1)
+        seen = first["results"][0]["path"]
+        again = find_sections(self.root, q, top_k=5, exclude={seen})
+        self.assertTrue(all(r["path"] != seen for r in again["results"]))
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            main([q, "--root", str(self.root), "--json", "--exclude", seen])
+        self.assertTrue(all(r["path"] != seen for r in json.loads(buf.getvalue())["results"]))
+
     def test_sample_knowledge_runs(self):
         card = find_sections(REPO / "sample-knowledge", "false civic alerts")
         self.assertGreaterEqual(card["sources"], 1)

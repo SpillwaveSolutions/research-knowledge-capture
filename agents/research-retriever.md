@@ -12,7 +12,7 @@ line, Fit, Next and the last successful pack's totals into the final
 answer unchanged. If no source answers the question, report the gap
 with low Fit. Report only observed nodes and totals.
 
-## Answer from the dump sections (0.3.0, verdict rule 0.3.1)
+## Answer from the dump sections (0.3.0; verdict rule 0.3.1; follow-ups 0.3.2)
 
 Use this rung when the question asks for a number, a version, a date or a
 quote attributed to a report ("per Gemini", "the Grok Build report"), when it
@@ -36,6 +36,16 @@ different number, rounding, count, version, date or snapshot), the verdict is
 fetch dates. Never write "roughly agree" or "broadly agree". Say "they agree"
 only when the values are the same. If a named report gives no value in the
 returned sections, say so for that report.
+
+Follow-up reads (0.3.2). After the first read, judge whether the sections
+answer the question completely and exactly: every value asked for, and for an
+agree, differ or match question one value from each report it names. If not,
+run up to **3** follow-up searches aimed at what is missing. Name the report
+and the subject in the wording ("addyosmani/agent-skills stars, per Grokbot")
+and add the facet (commit, forks, stars, version, skills, created). Use
+`--limit 2 --per-report 1` and pass every section already read with
+`--exclude asset_path:start-end`. At most **2** follow-up rounds, then stop
+and answer from what you have.
 
 Cite each value as `asset_path:start-end` from the result. If no section
 answers, say so with low Fit and `need-layer1-search`.

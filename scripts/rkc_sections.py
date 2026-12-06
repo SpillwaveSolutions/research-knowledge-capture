@@ -299,7 +299,8 @@ def bm25(sections: list[Section], query: list[str], k1: float = 1.5, b: float = 
 
 
 def find_sections(root: Path, question: str, *, top_k: int = TOP_K, per_report: int = PER_REPORT,
-                  cap: int = SECTION_CHARS, anchor_ctx: bool = True, facet: bool = True) -> dict[str, Any]:
+                  cap: int = SECTION_CHARS, anchor_ctx: bool = True, facet: bool = True,
+                  exclude: set[str] | None = None) -> dict[str, Any]:
     sources = load_sources(root, cap)
     named = named_sources(question, sources)
     disagree = bool(DISAGREE_RE.search(question)) and per_report > 0
@@ -307,7 +308,9 @@ def find_sections(root: Path, question: str, *, top_k: int = TOP_K, per_report: 
         pool_src = named if len(named) >= 2 else sources
     else:
         pool_src = named or sources
-    pool = [s for src in pool_src for s in src.sections]
+    skip = exclude or set()
+    pool = [s for src in pool_src for s in src.sections
+            if f"{src.asset_path}:{s.start_line}-{s.end_line}" not in skip]
     sc = bm25(pool, tokens(question))
     order = sorted(range(len(pool)), key=lambda i: -sc.get(i, 0.0))
     order = [i for i in order if sc.get(i, 0.0) > 0]
@@ -364,6 +367,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--per-report", type=int, default=PER_REPORT,
                     help="Sections per report for agree/differ questions (0 turns the mode off)")
     ap.add_argument("--section-chars", type=int, default=SECTION_CHARS)
+    ap.add_argument("--exclude", action="append", default=[], metavar="ASSET_PATH:START-END",
+                    help="Skip a section already read (repeatable); use the path field of an earlier result")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
     kr = knowledge_root(args.root)
@@ -371,7 +376,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: knowledge root not found: {kr}", file=sys.stderr)
         return 1
     card = find_sections(kr.resolve(), args.question, top_k=args.limit, per_report=args.per_report,
-                         cap=args.section_chars)
+                         cap=args.section_chars, exclude=set(args.exclude))
     print(json.dumps(card, indent=2) if args.json else render(card), end="" if not args.json else "\n")
     return 0
 
