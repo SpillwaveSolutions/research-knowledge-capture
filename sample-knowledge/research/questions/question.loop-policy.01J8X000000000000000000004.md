@@ -1,14 +1,20 @@
 ---
 type: ResearchQuestion
 id: question.loop-policy.01J8X000000000000000000004
-title: Does the loop-policy detector hold false civic alerts below 2%?
+title: "Does the loop-policy detector hold false civic alerts below 2%?"
 status: accepted
-verified: true
-generated: false
+generated:
+  by: grok-bot/research-knowledge-capture
+  at: "2026-08-22T00:00:00Z"
 truth_state: current
-author: grok-bot/research-knowledge-capture
-timestamp: "2026-08-22T00:00:00Z"
-tags: [fiction]
+tags:
+  - fiction
+verified:
+  - by: okf-migrate/0.3
+    at: "2026-08-22T00:00:00Z"
+x-sbc-legacy:
+  generated: false
+  verified: true
 ---
 
 # Research question

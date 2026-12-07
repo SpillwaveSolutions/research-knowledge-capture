@@ -25,10 +25,15 @@
       "type": "string"
     },
     "verified": {
-      "type": "boolean"
+      "type": "array",
+      "description": "OKF v0.3 section 5.2: review events {by, at}. Only events at or after generated.at are current. Only a human session writes by: human:<id>.",
+      "items": {"type": "object", "required": ["by", "at"], "properties": {"by": {"type": "string"}, "at": {"type": "string"}}}
     },
     "generated": {
-      "type": "boolean"
+      "type": "object",
+      "description": "OKF v0.3 section 5.2: who produced this meaning and when.",
+      "required": ["by"],
+      "properties": {"by": {"type": "string"}, "at": {"type": "string"}}
     },
     "truth_state": {
       "type": "string"

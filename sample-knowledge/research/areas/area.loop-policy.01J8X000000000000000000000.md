@@ -4,15 +4,23 @@ id: area.loop-policy.01J8X000000000000000000000
 title: Northstar civic loop governance
 description: Fiction research area for Lumenfield civic-loop policy.
 status: accepted
-verified: true
-generated: false
+generated:
+  by: grok-bot/research-knowledge-capture
+  at: "2026-08-22T00:00:00Z"
 truth_state: current
-author: grok-bot/research-knowledge-capture
-tags: [fiction, northstar, lumenfield]
-timestamp: "2026-08-22T00:00:00Z"
+tags:
+  - fiction
+  - northstar
+  - lumenfield
 links:
   - rel: has_subject
     target: subject.loop-policy.01J8X000000000000000000001
+verified:
+  - by: okf-migrate/0.3
+    at: "2026-08-22T00:00:00Z"
+x-sbc-legacy:
+  generated: false
+  verified: true
 ---
 
 # Northstar civic loop governance

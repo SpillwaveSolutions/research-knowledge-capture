@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+OKF v0.3 trust shapes (planning-board #365).
+
+- `write_okf` stores `generated: {by, at}` instead of `author`,
+  `timestamp` and boolean `generated`, and drops `verified: false`. Writers
+  did not change their dicts; the conversion happens at write time.
+- Re-ingesting unchanged content keeps `generated.at`, so a recorded review
+  stays current. Earlier `verified` events are kept as history.
+- A legacy `verified: true` becomes a current event by `okf-migrate/0.3`
+  (machine-confirmed). Nothing writes a `human:` event for a person.
+- `is_protected` (ADR-004) still guards any node with a recorded review.
+- `rkc_pack` ranks by trust tier and reports `trust` per node; recall cards
+  carry `trust`. Schemas type the new shapes.
+- sample-knowledge migrated with second-brain-core `okf_migrate.py`.
+
 ## 0.3.2 (2026-12-06)
 
 Follow-up reads: when the first sections leave a gap, the retriever searches again before answering.

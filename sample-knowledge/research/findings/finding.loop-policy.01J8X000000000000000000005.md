@@ -1,17 +1,17 @@
 ---
 type: Finding
 id: finding.loop-policy.01J8X000000000000000000005
-title: Detector holds false civic alerts at 1.4%
+title: "Detector holds false civic alerts at 1.4%"
 description: Synthesized conclusion of the autumn Lumenfield trial.
 status: accepted
-verified: true
-generated: true
+generated:
+  by: grok-bot/research-knowledge-capture
+  at: "2026-08-22T00:20:00Z"
 confidence: 0.82
 as_of: "2026-08-22"
 truth_state: current
-author: grok-bot/research-knowledge-capture
-timestamp: "2026-08-22T00:20:00Z"
-tags: [fiction]
+tags:
+  - fiction
 links:
   - rel: answers
     target: question.loop-policy.01J8X000000000000000000004
@@ -19,6 +19,12 @@ links:
     target: claim.loop-policy.01J8X000000000000000000006
   - rel: asserts
     target: claim.loop-policy.01J8X000000000000000000008
+verified:
+  - by: okf-migrate/0.3
+    at: "2026-08-22T00:20:00Z"
+x-sbc-legacy:
+  generated: true
+  verified: true
 ---
 
 # Finding
