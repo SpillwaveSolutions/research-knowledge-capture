@@ -9,6 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from rkc_common import iter_okf, knowledge_root, link_target, parse_okf, review_state, trust_tier
+import okf_rank
 
 STATUS_RANK = {"accepted": 0, "reviewed": 1, "draft": 2, "rejected": 3, "superseded": 4}
 DEFAULT_MAX_HOPS = 2
@@ -82,6 +83,15 @@ def sort_key(n: dict):
         as_of_key,
         n.get("id") or "",
     )
+
+
+def derived_sort_key(n: dict, counts: dict | None = None):
+    """#370: review state first, then derived signals (tier, freshness,
+    support, open contradictions), asserted confidence last. Opt-in via
+    OKF_RANK=derived until the retrieval lab scores it."""
+    sig = okf_rank.signals(n, trust_tier(n), counts)
+    base = sort_key(n)
+    return (base[0], okf_rank.rank_key(sig), base[3], base[4])
 
 
 def estimate_tokens(n: dict) -> int:
@@ -240,7 +250,14 @@ def pack(root: Path, root_id: str, max_hops=2, max_nodes=20, max_tokens=DEFAULT_
                     if r2 == "evidenced_by" and t2 in nodes:
                         spine.add(t2)
     included |= spine
-    ranked = sorted(included, key=lambda i: (0 if i == root_id else 1, sort_key(nodes[i])))
+    derived = okf_rank.enabled()
+    if derived:
+        def _key(i):
+            edges = [(src, i, rel) for rel, src, _ in inbound.get(i, [])]
+            return derived_sort_key(nodes[i], okf_rank.inbound_counts(edges).get(i))
+    else:
+        _key = lambda i: sort_key(nodes[i])
+    ranked = sorted(included, key=lambda i: (0 if i == root_id else 1, _key(i)))
     selected: list[str] = []
     used = 0
     truncated = False
@@ -266,6 +283,7 @@ def pack(root: Path, root_id: str, max_hops=2, max_nodes=20, max_tokens=DEFAULT_
         "max_nodes": max_nodes,
         "truncated": truncated,
         "packer_version": "1",
+        "rank": "derived" if derived else "asserted",
         "tokens": used,
         "token_budget": max_tokens,
         "spine": spine_counts(pack_nodes),
