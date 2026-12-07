@@ -2,7 +2,7 @@
 type: Evidence
 id: evidence.loop-policy.01J8X000000000000000000007
 title: "Grok dump quote — 1.4% false-alert rate"
-status: accepted
+status: stable
 generated:
   by: grok-bot/research-knowledge-capture
   at: "2026-08-22T00:20:00Z"
@@ -24,6 +24,7 @@ verified:
 x-sbc-legacy:
   generated: true
   verified: true
+x-rkc-review: accepted
 ---
 
 Verbatim span from the archived Grok dump.

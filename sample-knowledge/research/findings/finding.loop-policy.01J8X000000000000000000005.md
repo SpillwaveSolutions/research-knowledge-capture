@@ -3,7 +3,7 @@ type: Finding
 id: finding.loop-policy.01J8X000000000000000000005
 title: "Detector holds false civic alerts at 1.4%"
 description: Synthesized conclusion of the autumn Lumenfield trial.
-status: accepted
+status: stable
 generated:
   by: grok-bot/research-knowledge-capture
   at: "2026-08-22T00:20:00Z"
@@ -28,6 +28,7 @@ verified:
 x-sbc-legacy:
   generated: true
   verified: true
+x-rkc-review: accepted
 ---
 
 # Finding

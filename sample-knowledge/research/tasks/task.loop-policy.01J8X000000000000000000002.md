@@ -3,7 +3,7 @@ type: ResearchTask
 id: task.loop-policy.01J8X000000000000000000002
 title: Autumn 2026 Lumenfield false-alert study
 description: Deep-research run over two vendor dumps (Grok + Claude fiction).
-status: accepted
+status: stable
 generated:
   by: grok-bot/research-knowledge-capture
   at: "2026-08-22T00:00:00Z"
@@ -28,6 +28,7 @@ verified:
 x-sbc-legacy:
   generated: true
   verified: true
+x-rkc-review: accepted
 ---
 
 # Autumn 2026 Lumenfield false-alert study

@@ -3,7 +3,7 @@ type: Claim
 id: claim.loop-policy.01J8X000000000000000000008
 title: Threshold change caused the drop
 description: "Tightening the dusk-window threshold from 0.62 to 0.55 caused the drop from 3.1% to 1.4% on the same Lumenfield civic corpus."
-status: accepted
+status: stable
 generated:
   by: grok-bot/research-knowledge-capture
   at: "2026-08-22T00:21:00Z"
@@ -25,6 +25,7 @@ verified:
 x-sbc-legacy:
   generated: true
   verified: true
+x-rkc-review: accepted
 ---
 
 # Claim

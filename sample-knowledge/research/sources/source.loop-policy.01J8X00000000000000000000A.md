@@ -2,7 +2,7 @@
 type: SourceDocument
 id: source.loop-policy.01J8X00000000000000000000A
 title: Claude Deep-Research Note — Lumenfield Threshold
-status: accepted
+status: stable
 vendor: claude
 source_kind: deep_research
 source_hash: "sha256:c3061c1df2f1ccf40c6399a97f0987936f8ef7ba7d8006aee269c526f84b6cf7"
@@ -21,6 +21,7 @@ verified:
 x-sbc-legacy:
   generated: true
   verified: true
+x-rkc-review: accepted
 ---
 
 Archived Claude deep-research dump (fiction).

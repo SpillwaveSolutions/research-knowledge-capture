@@ -29,6 +29,7 @@ jobs:
           python3 tests/test_source_recall.py
           python3 tests/test_trust_v03.py
           python3 tests/test_edges_369.py
+          python3 tests/test_lifecycle_366.py
       - name: Check out Core count-recall runtime
         uses: actions/checkout@v4
         with:

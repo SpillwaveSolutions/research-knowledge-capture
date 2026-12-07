@@ -14,7 +14,7 @@ SCRIPTS = REPO / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 
 from rkc_claim_key import claim_key  # noqa: E402
-from rkc_common import is_protected, iter_okf, parse_okf  # noqa: E402
+from rkc_common import is_protected, iter_okf, parse_okf, review_state  # noqa: E402
 from rkc_extract import run_extract  # noqa: E402
 from rkc_ingest import ingest_file  # noqa: E402
 from rkc_segment import locate_quote, segment_markdown  # noqa: E402
@@ -94,7 +94,8 @@ class MergeTests(unittest.TestCase):
         self.assertEqual(s["new_claims"], [])
         self.assertTrue(s["new_evidence"])
         fm, _ = parse_okf(k / "research/claims/claim.loop-policy.01J8X000000000000000000006.md")
-        self.assertEqual(fm["status"], "accepted")
+        # OKF v0.3 section 5.4 (#366): status is stable; the review word is in x-rkc-review.
+        self.assertEqual((fm["status"], review_state(fm)), ("stable", "accepted"))
         self.assertTrue(fm["verified"])
         self.assertTrue(is_protected(fm))
         evid = [l["target"] for l in fm["links"] if l.get("rel") == "evidenced_by"]
@@ -181,7 +182,8 @@ class OverlayTests(unittest.TestCase):
         rels = {l.get("rel") for l in rec.get("links") or []}
         self.assertNotIn("supersedes", rels)
         fm, _ = parse_okf(k / "research/claims/claim.loop-policy.01J8X000000000000000000006.md")
-        self.assertEqual(fm["status"], "accepted")
+        # ADR-004: the accepted node is not rewritten, so its legacy word stays (#366).
+        self.assertEqual(review_state(fm), "accepted")
         self.assertEqual(validate(k), [])
         shutil.rmtree(k.parent)
 

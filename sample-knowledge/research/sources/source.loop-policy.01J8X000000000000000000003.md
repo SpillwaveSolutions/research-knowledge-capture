@@ -2,7 +2,7 @@
 type: SourceDocument
 id: source.loop-policy.01J8X000000000000000000003
 title: Lumenfield Autumn Civic Loop Report
-status: accepted
+status: stable
 vendor: grok
 source_kind: deep_research
 source_hash: "sha256:3134869d568209bfb387f9a6b8eeada1e0596b64e90460b623fa58e187f77169"
@@ -21,6 +21,7 @@ verified:
 x-sbc-legacy:
   generated: true
   verified: true
+x-rkc-review: accepted
 ---
 
 Archived Grok deep-research dump (fiction).

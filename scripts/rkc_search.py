@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from rkc_common import OWNED_TYPES, SKIP_DIR_NAMES, iter_okf, knowledge_root, parse_okf
+from rkc_common import OWNED_TYPES, SKIP_DIR_NAMES, iter_okf, knowledge_root, parse_okf, review_state
 
 DEFAULT_LIMIT = 5
 SEED_RANK = {
@@ -247,7 +247,7 @@ def search(
                 "type": ctype,
                 "title": fm.get("title") or path.stem,
                 "description": fm.get("description") or "",
-                "status": fm.get("status"),
+                "status": review_state(fm),
                 "score": score,
                 "hits": sorted(set(hits)),
                 "snippet": _snippet(body or str(fm.get("description") or ""), terms),
