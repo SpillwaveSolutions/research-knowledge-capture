@@ -18,6 +18,7 @@ tags:
 links:
   - rel: evidenced_by
     target: evidence.loop-policy.01J8X000000000000000000007
+    to: evidence.loop-policy.01J8X000000000000000000007
 verified:
   - by: okf-migrate/0.3
     at: "2026-08-22T00:20:00Z"
@@ -29,3 +30,7 @@ x-sbc-legacy:
 # Claim
 
 The Northstar loop-policy detector recorded a false-alert rate of 1.4% on the autumn 2026 Lumenfield civic corpus.
+
+## Related
+
+- evidenced_by: [evidence.loop-policy.01J8X000000000000000000007](/research/evidence/evidence.loop-policy.01J8X000000000000000000007.md)

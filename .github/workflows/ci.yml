@@ -28,6 +28,7 @@ jobs:
           python3 tests/test_sections.py
           python3 tests/test_source_recall.py
           python3 tests/test_trust_v03.py
+          python3 tests/test_edges_369.py
       - name: Check out Core count-recall runtime
         uses: actions/checkout@v4
         with:
@@ -40,7 +41,7 @@ jobs:
           RECALL_PEER_ROOT: .recall-peer
         run: python3 tests/test_recall_contract.py -v
       - name: Validate sample-knowledge
-        run: python3 scripts/rkc_validate.py --root sample-knowledge --spine
+        run: python3 scripts/rkc_validate.py --root sample-knowledge --spine --mirror
       - name: Pack spine from Subject
         run: |
           python3 scripts/rkc_pack.py subject.loop-policy.01J8X000000000000000000001 \

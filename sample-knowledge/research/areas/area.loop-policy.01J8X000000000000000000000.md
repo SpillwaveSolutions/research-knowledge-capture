@@ -15,6 +15,7 @@ tags:
 links:
   - rel: has_subject
     target: subject.loop-policy.01J8X000000000000000000001
+    to: subject.loop-policy.01J8X000000000000000000001
 verified:
   - by: okf-migrate/0.3
     at: "2026-08-22T00:00:00Z"
@@ -26,3 +27,7 @@ x-sbc-legacy:
 # Northstar civic loop governance
 
 Top-level area for the fictional Lumenfield civic-loop detector study.
+
+## Related
+
+- has_subject: [subject.loop-policy.01J8X000000000000000000001](/research/subjects/subject.loop-policy.01J8X000000000000000000001.md)

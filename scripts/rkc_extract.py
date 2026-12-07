@@ -29,6 +29,8 @@ from rkc_common import (
     is_protected,
     iter_okf,
     knowledge_root,
+    link_target,
+    mirror_edges,
     plugin_root,
     write_okf,
 )
@@ -218,7 +220,7 @@ def existing_evidence_for(claim_id: str, loc: dict, source_hash: str, idx: dict)
             continue
         evid_id = fm.get("id")
         for link in claim["fm"].get("links") or []:
-            if isinstance(link, dict) and link.get("rel") == "evidenced_by" and link.get("target") == evid_id:
+            if isinstance(link, dict) and link.get("rel") == "evidenced_by" and link_target(link) == evid_id:
                 return True
     return False
 
@@ -602,9 +604,9 @@ def run_extract(
         cleaned = []
         for link in extra_links:
             if link.get("rel") == "supersedes":
-                tgt = idx["by_id"].get(link.get("target"))
+                tgt = idx["by_id"].get(link_target(link))
                 if tgt and is_protected(tgt["fm"]):
-                    summary["skipped_accepted"].append(link.get("target"))
+                    summary["skipped_accepted"].append(link_target(link))
                     continue
             cleaned.append(link)
         extra_links = cleaned
@@ -821,6 +823,9 @@ def main() -> int:
         max_candidates=args.max_candidates,
         force_large=args.force_large,
     )
+    if not args.dry_run and summary.get("ok"):
+        mirrored = mirror_edges(kr)
+        print(f"rkc-extract: body links mirrored in {len(mirrored['changed'])} nodes (#369)", file=sys.stderr)
     print(json.dumps(summary, indent=2, default=str))
     return 0 if summary.get("ok") else 1
 

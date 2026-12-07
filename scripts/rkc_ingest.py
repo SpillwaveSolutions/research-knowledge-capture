@@ -25,6 +25,8 @@ from rkc_common import (
     ensure_area,
     ensure_subject,
     iter_type,
+    link_target,
+    mirror_edges,
     plugin_root,
     write_okf,
 )
@@ -234,8 +236,8 @@ def rebuild_ingest_index(knowledge: Path) -> dict:
     for _path, fm, _body in iter_type(knowledge, "ResearchTask"):
         tid = fm.get("id")
         for link in fm.get("links") or []:
-            if isinstance(link, dict) and link.get("rel") == "ingested_from" and link.get("target"):
-                task_by_source[link["target"]] = tid
+            if isinstance(link, dict) and link.get("rel") == "ingested_from" and link_target(link):
+                task_by_source[link_target(link)] = tid
     keys = {}
     for _path, fm, _body in iter_type(knowledge, "SourceDocument"):
         key = fm.get("ingest_key")
@@ -666,6 +668,9 @@ def main():
             errors.append(err)
             print(f"[rkc-ingest] {i}/{total} {f} ERROR {e}", file=sys.stderr)
     session.flush()
+    if not args.dry_run and results:
+        mirrored = mirror_edges(knowledge)
+        print(f"[rkc-ingest] body links mirrored in {len(mirrored['changed'])} nodes (#369)", file=sys.stderr)
     n_new = sum(1 for r in results if not r.get("idempotent"))
     n_idem = sum(1 for r in results if r.get("idempotent") and not r.get("existing_other_version"))
     n_other = sum(1 for r in results if r.get("existing_other_version"))

@@ -13,6 +13,18 @@ try:
 except ImportError:
     yaml = None
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from okf_edges import edge_target as _edge_target, mirror_body, transition_links  # noqa: E402
+
+
+def link_target(link):
+    """An edge's destination: target, to or href (#369), or a legacy id key."""
+    dest = _edge_target(link)
+    if dest is None and isinstance(link, dict) and isinstance(link.get("id"), str):
+        dest = link["id"]
+    return dest
+
+
 FM_RE = re.compile(r"^---\n(.*?)\n---\n?(.*)$", re.S)
 ACTOR = "grok-bot/research-knowledge-capture"
 OWNED_RELS = {
@@ -500,6 +512,30 @@ def dump_frontmatter(fm: dict) -> str:
     return "\n".join(lines)
 
 
+_MIRROR_LINE = re.compile(r"^- (?:([\w-]+): )?\[([^\]]+)\]\((/[^)\s]+\.md)\)$")
+
+
+def _carry_mirror(previous_body, body: str, links: list) -> str:
+    """Keep the body-link mirror from the last write (#369).
+
+    Extractors rebuild a node body without its ``## Related`` mirror. The
+    mirror lines for edges the node still has are carried over, so a rewrite
+    with unchanged content stays byte-identical and keeps ``generated.at``.
+    """
+    if not previous_body:
+        return body
+    current = {link_target(link) for link in links}
+    keep = []
+    for line in previous_body.splitlines():
+        m = _MIRROR_LINE.match(line.strip())
+        if m and m.group(2) in current:
+            keep.append({"target": m.group(3), "rel": m.group(1)})
+    if not keep:
+        return body
+    new, _ = mirror_body(body, keep)
+    return new
+
+
 def write_okf(path: Path, fm: dict, body: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     body = (body or "").lstrip("\n")
@@ -511,6 +547,10 @@ def write_okf(path: Path, fm: dict, body: str) -> None:
             previous, previous_body = parse_okf(path)
         except Exception:  # noqa: BLE001 - an unreadable file is replaced, as before
             previous, previous_body = None, None
+    if isinstance(fm.get("links"), list):
+        # #369: both target and to for one release.
+        fm = {**fm, "links": transition_links(fm["links"])}
+        body = _carry_mirror(previous_body, body, fm["links"])
     fm = to_v03_trust(fm, previous, previous_body, body)
     path.write_text(f"---\n{dump_frontmatter(fm)}\n---\n\n{body}", encoding="utf-8")
 
@@ -521,7 +561,7 @@ def add_link(path: Path, rel: str, target: str) -> bool:
     fm, body = parse_okf(path)
     links = [l for l in (fm.get("links") or []) if isinstance(l, dict)]
     for link in links:
-        if link.get("rel") == rel and link.get("target") == target:
+        if link.get("rel") == rel and link_target(link) == target:
             return False
     links.append({"rel": rel, "target": target})
     fm["links"] = links
@@ -610,3 +650,49 @@ def _now_iso() -> str:
     from datetime import datetime, timezone
 
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _bundle_path(path: Path, root: Path) -> str:
+    return "/" + path.resolve().relative_to(root.resolve()).as_posix()
+
+
+def mirror_edges(root: Path, *, apply: bool = True) -> dict:
+    """Mirror every resolvable edge as a body link (OKF v0.3 section 6.1, #369).
+
+    RKC edges name node ids. Each id is resolved to its file, and the body
+    gets a ``## Related`` line in bundle-root form for each edge it does not
+    link yet. Only body lines are added; the frontmatter text is untouched.
+    Returns counts and the files that changed (or would change).
+    """
+    by_id: dict[str, str] = {}
+    nodes = []
+    for path, fm, body in iter_okf(root, collect_errors=[]):
+        nid = fm.get("id") or path.stem
+        by_id[str(nid)] = _bundle_path(path, root)
+        nodes.append((path, fm, body))
+    changed, edges, unresolved = [], 0, 0
+    for path, fm, body in nodes:
+        links = []
+        for link in fm.get("links") or []:
+            dest = link_target(link)
+            if not isinstance(dest, str) or not dest:
+                continue
+            edges += 1
+            target = dest if dest.startswith("/") else by_id.get(dest)
+            if not target:
+                unresolved += 1
+                continue
+            links.append({"target": target, "rel": link.get("rel") if isinstance(link, dict) else None})
+        rel_path = _bundle_path(path, root)
+        new_body, added = mirror_body(body, links, rel_path)
+        if not added:
+            continue
+        changed.append(rel_path)
+        if apply:
+            text = path.read_text(encoding="utf-8")
+            head = text[: len(text) - len(body)] if body and text.endswith(body) else None
+            if head is None:
+                m = FM_RE.match(text)
+                head = text[: m.start(2)] if m else ""
+            path.write_text(head + new_body, encoding="utf-8")
+    return {"nodes": len(nodes), "edges": edges, "unresolved": unresolved, "changed": changed}

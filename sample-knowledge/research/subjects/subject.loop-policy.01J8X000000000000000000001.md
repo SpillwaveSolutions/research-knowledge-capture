@@ -14,6 +14,7 @@ tags:
 links:
   - rel: has_task
     target: task.loop-policy.01J8X000000000000000000002
+    to: task.loop-policy.01J8X000000000000000000002
 verified:
   - by: okf-migrate/0.3
     at: "2026-08-22T00:00:00Z"
@@ -25,3 +26,7 @@ x-sbc-legacy:
 # Loop Policy
 
 Subject under Northstar civic loop governance. Fiction.
+
+## Related
+
+- has_task: [task.loop-policy.01J8X000000000000000000002](/research/tasks/task.loop-policy.01J8X000000000000000000002.md)
