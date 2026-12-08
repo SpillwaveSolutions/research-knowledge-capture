@@ -15,6 +15,32 @@ except ImportError:
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from okf_edges import edge_target as _edge_target, mirror_body, transition_links  # noqa: E402
+from okf_lifecycle import REVIEW_KEY, STATUSES, map_status, review_word  # noqa: E402
+
+
+def review_state(fm: dict):
+    """RKC review word (draft, reviewed, accepted, rejected, superseded) (#366).
+
+    OKF v0.3 section 5.4 keeps ``status`` to draft, stable or deprecated. The
+    review word lives in ``x-rkc-review``; an unmigrated node still has it in
+    ``status``. Every RKC reader asks this function, never ``status``.
+    """
+    return review_word(fm, REVIEW_KEY)
+
+
+def to_v03_status(fm: dict) -> dict:
+    """Write-time conversion: a review word in ``status`` moves to x-rkc-review."""
+    word = fm.get("status")
+    if not isinstance(word, str) or not word or word in STATUSES:
+        return fm
+    new, keep = map_status(word)
+    if new is None:
+        return fm
+    out = dict(fm)
+    out["status"] = new
+    if keep:
+        out[REVIEW_KEY] = keep
+    return out
 
 
 def link_target(link):
@@ -427,7 +453,7 @@ def is_protected(fm: dict) -> bool:
     ver = fm.get("verified")
     if ver is True or (isinstance(ver, list) and any(isinstance(e, dict) and e.get("by") for e in ver)):
         return True
-    return (fm.get("status") or "") in PROTECTED_STATUS
+    return (review_state(fm) or "") in PROTECTED_STATUS
 
 
 def _needs_quote(s: str) -> bool:
@@ -551,6 +577,9 @@ def write_okf(path: Path, fm: dict, body: str) -> None:
         # #369: both target and to for one release.
         fm = {**fm, "links": transition_links(fm["links"])}
         body = _carry_mirror(previous_body, body, fm["links"])
+    if fm.get("status") == "draft":
+        fm = {k: v for k, v in fm.items() if k != REVIEW_KEY}
+    fm = to_v03_status(fm)
     fm = to_v03_trust(fm, previous, previous_body, body)
     path.write_text(f"---\n{dump_frontmatter(fm)}\n---\n\n{body}", encoding="utf-8")
 

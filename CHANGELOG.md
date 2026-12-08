@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+OKF v0.3 lifecycle words (planning-board #366, section 5.4).
+
+- `status` is `draft`, `stable` or `deprecated`. `write_okf` moves the RKC
+  review word (reviewed, accepted, rejected, superseded) to
+  `x-rkc-review` at write time; writers did not change their dicts.
+  Returning a node to `draft` clears the old review word.
+- Every reader asks `review_state()`: ADR-004 protection, validate, pack
+  ranking and output, search, recall and sections. Unmigrated nodes still
+  read correctly. Pack and search JSON keep reporting the review word.
+- `rkc_validate.py` checks that `superseded_by` resolves. sample-knowledge
+  is migrated by the one-pass `okf_migrate.py` (`lifecycle` step), which
+  also derives `superseded_by` from a unique inbound `supersedes` edge.
+- `scripts/okf_lifecycle.py` is vendored from second-brain-core.
+
 Typed edges mirrored as body links (planning-board #369, OKF v0.3
 section 6.1).
 

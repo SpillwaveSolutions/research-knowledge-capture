@@ -3,7 +3,7 @@ type: Subject
 id: subject.loop-policy.01J8X000000000000000000001
 title: Loop Policy
 description: Detector thresholds and false-alert rate on the Lumenfield civic corpus.
-status: accepted
+status: stable
 generated:
   by: grok-bot/research-knowledge-capture
   at: "2026-08-22T00:00:00Z"
@@ -21,6 +21,7 @@ verified:
 x-sbc-legacy:
   generated: false
   verified: true
+x-rkc-review: accepted
 ---
 
 # Loop Policy

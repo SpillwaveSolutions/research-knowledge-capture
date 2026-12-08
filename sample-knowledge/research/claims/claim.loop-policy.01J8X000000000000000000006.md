@@ -3,7 +3,7 @@ type: Claim
 id: claim.loop-policy.01J8X000000000000000000006
 title: "False-alert rate is 1.4%"
 description: "The Northstar loop-policy detector recorded a false-alert rate of 1.4% on the autumn 2026 Lumenfield civic corpus."
-status: accepted
+status: stable
 generated:
   by: grok-bot/research-knowledge-capture
   at: "2026-08-22T00:20:00Z"
@@ -25,6 +25,7 @@ verified:
 x-sbc-legacy:
   generated: true
   verified: true
+x-rkc-review: accepted
 ---
 
 # Claim

@@ -42,7 +42,7 @@ from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from rkc_common import iter_okf, knowledge_root
+from rkc_common import iter_okf, knowledge_root, review_state
 
 SECTION_CHARS = 1500
 TOP_K = 5
@@ -212,7 +212,7 @@ def _names(fm: dict) -> set[str]:
 def load_sources(root: Path, cap: int = SECTION_CHARS) -> list[Source]:
     out: list[Source] = []
     for _p, fm, _body in iter_okf(root, collect_errors=[]):
-        if fm.get("type") != "SourceDocument" or fm.get("status") in {"rejected", "superseded"}:
+        if fm.get("type") != "SourceDocument" or review_state(fm) in {"rejected", "superseded"}:
             continue
         asset = str(fm.get("asset_path") or "")
         file = (root / asset).resolve()

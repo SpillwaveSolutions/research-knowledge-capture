@@ -6,7 +6,7 @@ import json
 import re
 from pathlib import Path
 
-from rkc_common import link_target, parse_okf, trust_tier
+from rkc_common import link_target, parse_okf, review_state, trust_tier
 from rkc_pack import pack
 from rkc_search import search
 
@@ -68,11 +68,11 @@ def recall(root, subject, unit):
                 records[node["id"]] = parse_okf(file)[0]
         for claim_id in targets(records.get(hit["id"], {}), "asserts"):
             claim = records.get(claim_id, {})
-            if claim.get("type") != "Claim" or claim.get("status") in {"rejected", "superseded"}:
+            if claim.get("type") != "Claim" or review_state(claim) in {"rejected", "superseded"}:
                 continue
             for evidence_id in targets(claim, "evidenced_by"):
                 evidence = records.get(evidence_id, {})
-                if evidence.get("type") != "Evidence" or evidence.get("status") in {"rejected", "superseded"}:
+                if evidence.get("type") != "Evidence" or review_state(evidence) in {"rejected", "superseded"}:
                     continue
                 found = archived_count(root, evidence, subject, unit)
                 if found:

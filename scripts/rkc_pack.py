@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from rkc_common import iter_okf, knowledge_root, link_target, parse_okf, trust_tier
+from rkc_common import iter_okf, knowledge_root, link_target, parse_okf, review_state, trust_tier
 
 STATUS_RANK = {"accepted": 0, "reviewed": 1, "draft": 2, "rejected": 3, "superseded": 4}
 DEFAULT_MAX_HOPS = 2
@@ -76,7 +76,7 @@ def sort_key(n: dict):
     else:
         as_of_key = tuple(-ord(c) for c in str(as_of))
     return (
-        STATUS_RANK.get(n.get("status") or "draft", 9),
+        STATUS_RANK.get(review_state(n) or "draft", 9),
         TIER_RANK.get(trust_tier(n), 2),
         conf_sort,
         as_of_key,
@@ -91,7 +91,7 @@ def estimate_tokens(n: dict) -> int:
         str(n.get("type") or ""),
         str(n.get("title") or ""),
         str(n.get("description") or ""),
-        str(n.get("status") or ""),
+        str(review_state(n) or ""),
         str(n.get("_path") or ""),
         str(n.get("_body") or "")[:400],
     ]
@@ -150,7 +150,7 @@ def node_card(n: dict) -> dict:
         "id": n.get("id"),
         "type": n.get("type"),
         "title": n.get("title"),
-        "status": n.get("status"),
+        "status": review_state(n),
         "trust": trust_tier(n),
         "path": n.get("_path"),
     }
@@ -274,7 +274,7 @@ def pack(root: Path, root_id: str, max_hops=2, max_nodes=20, max_tokens=DEFAULT_
             "id": seed.get("id") or root_id,
             "type": seed.get("type"),
             "title": seed.get("title"),
-            "status": seed.get("status"),
+            "status": review_state(seed),
             "path": rel_path(root, seed.get("_path")),
         },
         "nodes": [

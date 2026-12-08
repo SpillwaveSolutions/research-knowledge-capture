@@ -17,6 +17,7 @@ from rkc_common import (
     link_target,
     mirror_edges,
     plugin_root,
+    review_state,
     resolve_asset,
 )
 from rkc_ids import valid_id
@@ -66,9 +67,15 @@ def validate(root: Path, *, tree: tuple[list, list[str]] | None = None) -> list[
             if nid in nodes:
                 errors.append(f"{path}: duplicate id {nid}")
             nodes[nid] = (path, fm)
-        st = fm.get("status")
+        st = review_state(fm)
         if st and st not in STATUS:
             errors.append(f"{path}: invalid status {st!r}")
+        okf_status = fm.get("status")
+        if okf_status and okf_status not in STATUS and okf_status not in ("stable", "deprecated"):
+            errors.append(f"{path}: invalid status {okf_status!r}")
+        replacement = fm.get("superseded_by")
+        if replacement and not (root / str(replacement).lstrip("/")).is_file():
+            errors.append(f"{path}: superseded_by does not resolve: {replacement}")
         if t == "Claim":
             ck = fm.get("claim_kind")
             if ck and ck not in KINDS:
@@ -96,7 +103,7 @@ def validate(root: Path, *, tree: tuple[list, list[str]] | None = None) -> list[
                         errors.append(f"{path}: verbatim quote does not match asset span")
                 elif not asset.exists():
                     errors.append(f"{path}: missing source asset {loc.get('asset_path')}")
-        if t == "Claim" and fm.get("status") == "accepted":
+        if t == "Claim" and review_state(fm) == "accepted":
             links = fm.get("links") or []
             if not any(isinstance(l, dict) and l.get("rel") == "evidenced_by" for l in links):
                 errors.append(f"{path}: accepted Claim missing evidenced_by")
