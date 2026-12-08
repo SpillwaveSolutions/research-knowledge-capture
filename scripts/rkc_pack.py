@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from rkc_common import iter_okf, knowledge_root, parse_okf
+from rkc_common import iter_okf, knowledge_root, parse_okf, trust_tier
 
 STATUS_RANK = {"accepted": 0, "reviewed": 1, "draft": 2, "rejected": 3, "superseded": 4}
 DEFAULT_MAX_HOPS = 2
@@ -64,6 +64,9 @@ def resolve_root_id(root: Path, root_id: str, nodes: dict) -> str:
     raise SystemExit(f"unknown root {root_id}")
 
 
+TIER_RANK = {"human-reviewed": 0, "machine-confirmed": 1, "unverified": 2}
+
+
 def sort_key(n: dict):
     conf = n.get("confidence")
     conf_sort = -(conf if isinstance(conf, (int, float)) else -1)
@@ -74,7 +77,7 @@ def sort_key(n: dict):
         as_of_key = tuple(-ord(c) for c in str(as_of))
     return (
         STATUS_RANK.get(n.get("status") or "draft", 9),
-        0 if n.get("verified") else 1,
+        TIER_RANK.get(trust_tier(n), 2),
         conf_sort,
         as_of_key,
         n.get("id") or "",
@@ -148,6 +151,7 @@ def node_card(n: dict) -> dict:
         "type": n.get("type"),
         "title": n.get("title"),
         "status": n.get("status"),
+        "trust": trust_tier(n),
         "path": n.get("_path"),
     }
 

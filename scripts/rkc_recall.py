@@ -6,7 +6,7 @@ import json
 import re
 from pathlib import Path
 
-from rkc_common import parse_okf
+from rkc_common import parse_okf, trust_tier
 from rkc_pack import pack
 from rkc_search import search
 
@@ -78,7 +78,8 @@ def recall(root, subject, unit):
                 if found:
                     answer, source = found
                     matches.setdefault(answer, dict(answer=answer, source=source, fit="high", next="stay",
-                                                    pack=totals, finding=hit["id"], claim=claim_id, evidence=evidence_id))
+                                                    pack=totals, finding=hit["id"], claim=claim_id, evidence=evidence_id,
+                                                    trust=trust_tier(records.get(hit["id"], {}))))
     return next(iter(matches.values())) if len(matches) == 1 else card
 
 

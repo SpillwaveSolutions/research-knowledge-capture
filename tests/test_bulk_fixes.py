@@ -335,7 +335,7 @@ class DateScalarTests(unittest.TestCase):
             write_okf(p, fm, "body\n")
             text = p.read_text(encoding="utf-8")
             self.assertIn('as_of: "2026-08-24"', text)
-            self.assertIn('timestamp: "2026-08-24T21:26:09Z"', text)
+            self.assertIn('  at: "2026-08-24T21:26:09Z"', text)
         finally:
             shutil.rmtree(tmp)
 

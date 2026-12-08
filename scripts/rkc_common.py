@@ -57,8 +57,6 @@ KEY_ORDER = [
     "title",
     "description",
     "status",
-    "verified",
-    "generated",
     "vendor",
     "source_kind",
     "source_hash",
@@ -82,6 +80,8 @@ KEY_ORDER = [
     "timestamp",
     "tags",
     "links",
+    "generated",
+    "verified",
 ]
 _YAML_FALLBACK_WARNED = False
 
@@ -332,8 +332,88 @@ def resolve_asset(root: Path, asset_path: str) -> Path:
     return candidates[0] if candidates else p
 
 
+MIGRATION_ACTOR = "okf-migrate/0.3"
+
+
+def _moment(value):
+    from datetime import datetime, timezone
+
+    text = str(value or "").strip()
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
+        text += "T00:00:00+00:00"
+    try:
+        moment = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
+
+
+def trust_tier(fm: dict) -> str:
+    """OKF v0.3 section 5.3: only verified events at or after generated.at count (#365)."""
+    gen = fm.get("generated")
+    gen_at = _moment(gen.get("at")) if isinstance(gen, dict) else None
+    events = fm.get("verified")
+    current = []
+    for event in events if isinstance(events, list) else []:
+        if not isinstance(event, dict) or not event.get("by") or not event.get("at"):
+            continue
+        at = _moment(event["at"])
+        if at is None or (gen_at is not None and at < gen_at):
+            continue
+        current.append(str(event["by"]))
+    if any(by.startswith("human:") for by in current):
+        return "human-reviewed"
+    return "machine-confirmed" if current else "unverified"
+
+
+_TRUST_KEYS = {"verified", "generated", "author", "timestamp"}
+
+
+def to_v03_trust(fm: dict, previous: dict | None = None, previous_body: str | None = None,
+                 body: str | None = None) -> dict:
+    """Writers still build v0.2-style dicts. Store OKF v0.3 shapes (#365).
+
+    author/timestamp become generated {by, at}. verified: false and a boolean
+    generated leave no event. A legacy verified: true is carried forward as a
+    current event by okf-migrate/0.3, never as a human. generated.at keeps its
+    previous value when the meaning (other keys and body) is unchanged, and
+    earlier verified events are kept as history.
+    """
+    out = dict(fm)
+    author = out.pop("author", None)
+    stamp = out.pop("timestamp", None)
+    gen = out.get("generated")
+    if not isinstance(gen, dict):
+        out.pop("generated", None)
+        if author or stamp:
+            gen = {"by": author or ACTOR, "at": stamp or _now_iso()}
+            out["generated"] = gen
+    ver = out.get("verified")
+    if ver is True:
+        at = gen.get("at") if isinstance(gen, dict) else _now_iso()
+        out["verified"] = [{"by": MIGRATION_ACTOR, "at": at}]
+    elif not isinstance(ver, list):
+        out.pop("verified", None)
+    if previous:
+        prev_gen = previous.get("generated")
+        same = (
+            previous_body is not None and body is not None and previous_body.strip() == body.strip()
+            and {k: v for k, v in previous.items() if k not in _TRUST_KEYS} == {k: v for k, v in out.items() if k not in _TRUST_KEYS}
+        )
+        if same and isinstance(prev_gen, dict) and prev_gen.get("at"):
+            out["generated"] = prev_gen
+        prev_ver = previous.get("verified")
+        if isinstance(prev_ver, list) and "verified" not in out:
+            out["verified"] = prev_ver
+        elif prev_ver is True and "verified" not in out:
+            out["verified"] = [{"by": MIGRATION_ACTOR, "at": (prev_gen or {}).get("at") or _now_iso()}]
+    return out
+
+
 def is_protected(fm: dict) -> bool:
-    if fm.get("verified") is True:
+    """ADR-004 write guard. Any recorded review protects the node (#365 keeps this)."""
+    ver = fm.get("verified")
+    if ver is True or (isinstance(ver, list) and any(isinstance(e, dict) and e.get("by") for e in ver)):
         return True
     return (fm.get("status") or "") in PROTECTED_STATUS
 
@@ -425,6 +505,13 @@ def write_okf(path: Path, fm: dict, body: str) -> None:
     body = (body or "").lstrip("\n")
     if body and not body.endswith("\n"):
         body += "\n"
+    previous, previous_body = (None, None)
+    if path.exists():
+        try:
+            previous, previous_body = parse_okf(path)
+        except Exception:  # noqa: BLE001 - an unreadable file is replaced, as before
+            previous, previous_body = None, None
+    fm = to_v03_trust(fm, previous, previous_body, body)
     path.write_text(f"---\n{dump_frontmatter(fm)}\n---\n\n{body}", encoding="utf-8")
 
 
