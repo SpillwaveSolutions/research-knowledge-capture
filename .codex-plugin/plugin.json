@@ -1,6 +1,6 @@
 {
   "name": "research-knowledge-capture",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "description": "Research Knowledge Capture for Codex. Same skills and hooks as Claude Code / Grok Build.",
   "author": {
     "name": "Rick Hightower",
