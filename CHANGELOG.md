@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Opt-in derived ranking for packs (planning-board #370, AI-XF 7.2). With `OKF_RANK=derived`, neighbors sort by review state, then trust tier, freshness (`stale_after`), inbound `supports`/`evidenced_by`, and open `contradicts`; asserted `confidence` only breaks ties. The pack bound is unchanged and JSON reports `rank`. Off by default until the retrieval lab scores it. `scripts/okf_rank.py` is vendored from second-brain-core.
+
 OKF v0.3 lifecycle words (planning-board #366, section 5.4).
 
 - `status` is `draft`, `stable` or `deprecated`. `write_okf` moves the RKC
