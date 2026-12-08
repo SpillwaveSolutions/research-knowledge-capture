@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from rkc_common import add_link, ensure_area, ensure_subject, iter_type, knowledge_root
+from rkc_common import add_link, ensure_area, ensure_subject, iter_type, knowledge_root, link_target
 from rkc_ids import subject_slug_from_id
 
 
@@ -57,8 +57,8 @@ def incoming_has_subject(knowledge: Path) -> set[str]:
     targets: set[str] = set()
     for _p, fm, _ in iter_type(knowledge, "ResearchArea"):
         for link in fm.get("links") or []:
-            if isinstance(link, dict) and link.get("rel") == "has_subject" and link.get("target"):
-                targets.add(link["target"])
+            if isinstance(link, dict) and link.get("rel") == "has_subject" and link_target(link):
+                targets.add(link_target(link))
     return targets
 
 

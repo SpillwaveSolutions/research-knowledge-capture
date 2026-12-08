@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from rkc_common import iter_okf, knowledge_root, parse_okf, trust_tier
+from rkc_common import iter_okf, knowledge_root, link_target, parse_okf, trust_tier
 
 STATUS_RANK = {"accepted": 0, "reviewed": 1, "draft": 2, "rejected": 3, "superseded": 4}
 DEFAULT_MAX_HOPS = 2
@@ -30,7 +30,7 @@ def load_graph(root: Path):
         for link in fm.get("links") or []:
             if not isinstance(link, dict):
                 continue
-            rel, tgt = link.get("rel"), link.get("target") or link.get("id")
+            rel, tgt = link.get("rel"), link_target(link)
             if not rel or not tgt:
                 continue
             out.setdefault(nid, []).append((rel, tgt, link))

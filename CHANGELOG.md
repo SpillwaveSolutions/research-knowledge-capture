@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+Typed edges mirrored as body links (planning-board #369, OKF v0.3
+section 6.1).
+
+- `write_okf` writes each `links` entry with both `target` and `to` for one
+  release. Readers (pack, recall, validate, spine, ingest, extract) accept
+  `target`, `to`, `href` or a legacy `id`.
+- RKC edges name node ids. New `scripts/rkc_edges.py` resolves each id to
+  its file and adds a `## Related` body link in bundle-root form, so
+  OKF-only readers see every edge. Ingest and extract run it after a
+  write; a rewrite with unchanged content carries the mirror over and
+  stays byte-identical. `rkc_validate.py --mirror` fails on a missing
+  mirror (CI runs it on sample-knowledge).
+- `scripts/okf_edges.py` is vendored from second-brain-core.
+
 OKF v0.3 trust shapes (planning-board #365).
 
 - `write_okf` stores `generated: {by, at}` instead of `author`,

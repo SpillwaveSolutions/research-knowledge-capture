@@ -8,7 +8,17 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from rkc_claim_key import normalize
-from rkc_common import OWNED_RELS, OWNED_TYPES, ParseError, iter_okf, knowledge_root, plugin_root, resolve_asset
+from rkc_common import (
+    OWNED_RELS,
+    OWNED_TYPES,
+    ParseError,
+    iter_okf,
+    knowledge_root,
+    link_target,
+    mirror_edges,
+    plugin_root,
+    resolve_asset,
+)
 from rkc_ids import valid_id
 
 STATUS = {"draft", "reviewed", "accepted", "rejected", "superseded"}
@@ -106,10 +116,10 @@ def spine_issues(root: Path, *, tree: tuple[list, list[str]] | None = None) -> l
         for link in fm.get("links") or []:
             if not isinstance(link, dict):
                 continue
-            if link.get("rel") == "has_subject" and link.get("target"):
-                has_subject_targets.add(link["target"])
-            if link.get("rel") == "has_task" and link.get("target"):
-                has_task_targets.add(link["target"])
+            if link.get("rel") == "has_subject" and link_target(link):
+                has_subject_targets.add(link_target(link))
+            if link.get("rel") == "has_task" and link_target(link):
+                has_task_targets.add(link_target(link))
         if t == "Subject" and nid:
             subjects.append((path, nid))
         if t == "ResearchTask" and nid:
@@ -133,6 +143,11 @@ def main():
         action="store_true",
         help="Fail when a Subject lacks incoming has_subject or a ResearchTask lacks incoming has_task.",
     )
+    ap.add_argument(
+        "--mirror",
+        action="store_true",
+        help="Fail when a typed edge has no body link (#369). Fix with rkc_edges.py.",
+    )
     args = ap.parse_args()
     root = knowledge_root(args.root)
     try:
@@ -143,6 +158,12 @@ def main():
         print("RKC validate FAILED")
         print(" -", e)
         sys.exit(1)
+    missing = mirror_edges(root, apply=False)["changed"]
+    mirror_msgs = [f"{p}: typed edge without a body link (run rkc_edges.py)" for p in missing]
+    if args.mirror:
+        errs.extend(mirror_msgs)
+    elif mirror_msgs:
+        print(f"RKC body-link mirror missing in {len(mirror_msgs)} nodes (#369)", file=sys.stderr)
     if args.spine:
         errs.extend(warnings)
     elif warnings:

@@ -6,14 +6,14 @@ import json
 import re
 from pathlib import Path
 
-from rkc_common import parse_okf, trust_tier
+from rkc_common import link_target, parse_okf, trust_tier
 from rkc_pack import pack
 from rkc_search import search
 
 
 def targets(node, relation):
-    return [edge["target"] for edge in node.get("links", [])
-            if isinstance(edge, dict) and edge.get("rel") == relation and edge.get("target")]
+    return [link_target(edge) for edge in node.get("links", [])
+            if isinstance(edge, dict) and edge.get("rel") == relation and link_target(edge)]
 
 
 def archived_count(root, evidence, subject, unit):

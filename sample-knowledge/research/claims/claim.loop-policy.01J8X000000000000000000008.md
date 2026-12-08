@@ -18,6 +18,7 @@ tags:
 links:
   - rel: evidenced_by
     target: evidence.loop-policy.01J8X000000000000000000009
+    to: evidence.loop-policy.01J8X000000000000000000009
 verified:
   - by: okf-migrate/0.3
     at: "2026-08-22T00:21:00Z"
@@ -29,3 +30,7 @@ x-sbc-legacy:
 # Claim
 
 Tightening the dusk-window threshold from 0.62 to 0.55 caused the drop from 3.1% to 1.4% on the same Lumenfield civic corpus.
+
+## Related
+
+- evidenced_by: [evidence.loop-policy.01J8X000000000000000000009](/research/evidence/evidence.loop-policy.01J8X000000000000000000009.md)
