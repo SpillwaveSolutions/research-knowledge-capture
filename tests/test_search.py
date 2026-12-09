@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Thin rkc_search: AND terms, type filter, limit, json. No Layer 1 index."""
+"""rkc_search: whole-word AND seeds ranked by whole-tree BM25, type filter, limit, json."""
 from __future__ import annotations
 
 import json
@@ -37,11 +37,13 @@ class SearchUnitTests(unittest.TestCase):
         self.assertTrue(results)
         self.assertTrue(all(r["type"] == "Finding" for r in results))
 
-    def test_prefers_finding_seed_type(self):
+    def test_finding_seed_in_top_three(self):
+        # BM25 (#406) ranks by content, not by a title-weighted count, so the
+        # ResearchQuestion that repeats the words can outrank the Finding. The
+        # seed type order (SEED_RANK) still breaks exact ties.
         results, _engine = search(SAMPLE, "false civic alerts", use_rg=False, limit=5)
         types = [r["type"] for r in results]
-        self.assertIn("Finding", types)
-        self.assertEqual(results[0]["type"], "Finding")
+        self.assertIn("Finding", types[:3])
 
     def test_limit(self):
         results, _engine = search(SAMPLE, "lumenfield", use_rg=False, limit=2)
@@ -187,8 +189,8 @@ class SearchEngineParityTests(unittest.TestCase):
         self.assertIsNone(find_rg())
 
     def test_rg_matches_scan(self):
-        # rg prefilters on the first term only; the remaining AND, the type
-        # filter, and every score are computed in Python for both rungs.
+        # rg only lists files; the AND, the type filter, and every score are
+        # computed in Python for both rungs.
         for q in ("loop-policy", "false civic alerts", "lumenfield", "detector loop"):
             with self.subTest(q=q):
                 scan, scan_engine = search(SAMPLE, q, use_rg=False, limit=25)
@@ -261,6 +263,45 @@ class SearchEngineParityTests(unittest.TestCase):
         finally:
             rkc_common.parse_okf = real
             rkc_search.parse_okf = real
+
+
+class WholeWordStatsTests(unittest.TestCase):
+    """#406: whole words, stop words, whole-tree statistics, trust keys inert."""
+
+    def _tree(self, trust: str) -> Path:
+        tmp = Path(tempfile.mkdtemp())
+        d = tmp / "research" / "findings"
+        d.mkdir(parents=True)
+        rows = {
+            "a": ("Retry budget", "Keep the retry budget at three calls."),
+            "b": ("Catalog sync", "Sync the catalog and dialog strings nightly."),
+            "c": ("Retry policy", "Retry budget, retry budget, retry with backoff."),
+        }
+        for slug, (title, body) in rows.items():
+            (d / f"{slug}.md").write_text(
+                f"---\ntype: Finding\nid: finding.x.{slug}\ntitle: {title}\n{trust}---\n\n{body}\n",
+                encoding="utf-8",
+            )
+        return tmp
+
+    def test_substrings_and_stop_words_match_nothing(self):
+        t = self._tree("verified: false\nstatus: draft\n")
+        for q in ("log", "if the", "verified", "draft"):
+            self.assertEqual(search(t, q, use_rg=False)[0], [], q)
+
+    def test_trust_frontmatter_is_inert(self):
+        old = self._tree("verified: false\ngenerated: true\nstatus: draft\n")
+        new = self._tree("generated:\n  by: rkc/ingest\n  at: 2026-12-08T00:00:00Z\nstatus: stable\n")
+        for q in ("what if the retry budget changes", "retry budget"):
+            a, _ = search(old, q, use_rg=False)
+            b, _ = search(new, q, use_rg=False)
+            self.assertEqual([(h["path"], h["score"]) for h in a], [(h["path"], h["score"]) for h in b], q)
+
+    def test_type_filter_does_not_change_scores(self):
+        t = self._tree("")
+        all_, _ = search(t, "retry budget", use_rg=False)
+        only, _ = search(t, "retry budget", types=["Finding"], use_rg=False)
+        self.assertEqual([(h["path"], h["score"]) for h in all_], [(h["path"], h["score"]) for h in only])
 
 if __name__ == "__main__":
     unittest.main()

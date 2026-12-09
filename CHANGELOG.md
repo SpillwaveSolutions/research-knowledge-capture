@@ -1,5 +1,38 @@
 # Changelog
 
+## Unreleased
+
+Retriever fixes (RKC#60, planning-board #406). What changes for you:
+
+- **A wrong `--root` is an error.** `knowledge_root()` used to fall back to
+  the plugin's fictional `sample-knowledge` when `--root` had no `research/`
+  folder, so a typo returned confident answers from sample data.
+  `rkc_sections.py`, `rkc_search.py`, `rkc_validate.py`, `rkc_pack.py` and
+  `rkc_edges.py` now exit 1 with "knowledge root not found". The validate
+  hook still exits 0 in a project with no RKC tree. Read the sample on
+  purpose with `--root <plugin>/sample-knowledge`.
+- **`rkc_sections.py`: stop words and whole-tree statistics.** Section BM25
+  kept every word, including "the", "if" and "is". It also took its
+  statistics from the reports a question named. Stop words are now dropped,
+  and statistics come from every section of every report. Anchor and facet
+  matching for agree/differ questions use whole words, not substrings.
+- **`rkc_search.py`: BM25 seeds.** Seed search was AND-matched raw substring
+  counts with no stop words. It is now whole-word AND over plain words,
+  ranked by BM25 with whole-tree statistics (title x3, id x2, description x2,
+  tags, body). Status and trust keys are never scored.
+
+### Methodology
+
+- New tests fail on 0.4.0 and pass here: a bad root errors on every reader;
+  substrings ("log" in "catalog", "verified") and stop words match nothing;
+  the section tokenizer drops stop words. Two guards pin that trust keys and
+  type filters never change scores.
+- One sample test changed: "false civic alerts" now ranks the
+  ResearchQuestion and a Claim above the Finding (all three hold every word);
+  the test now asks for the Finding in the top 3.
+- RKC tuning so far ran on the old tokenizer. It is being re-measured under
+  planning-board #406 before a release.
+
 ## 0.4.0 (2026-12-08)
 
 OKF v0.3 release. What changes for you:

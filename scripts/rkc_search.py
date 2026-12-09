@@ -1,9 +1,16 @@
 #!/usr/bin/env python3
 """Thin git-native search over an RKC knowledge tree.
 
-Ladder: ripgrep prefilter → linear frontmatter/body scan. No Chroma, BM25,
-Kuzu, or SQLite. Ranking is always computed in Python so scores stay identical
-across engines. Layer 1 (`research-graph`) may feed seeds later.
+Ranking: BM25 (k1 1.5, b 0.75) over title, id, description, tags and body of
+every RKC node, with whole word tokens and English stop words dropped. A node
+must hold every query word (AND, whole words) to be a seed
+(planning-board #406). Collection statistics come from every node in the tree,
+so a node's score never depends on which other words the query holds. Lifecycle
+and trust frontmatter (status, verified, generated, confidence) is not scored.
+
+Engines: rg (lists the tree's Markdown files) or a Python scan. No content
+prefilter, so both engines read the same files and give the same scores. No
+Chroma, Kuzu or SQLite. Layer 1 (`research-graph`) may feed seeds later.
 
 Usage:
   python3 scripts/rkc_search.py "false-alert 1.4" --root sample-knowledge
@@ -14,16 +21,18 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import re
 import shutil
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from rkc_common import OWNED_TYPES, SKIP_DIR_NAMES, iter_okf, knowledge_root, parse_okf, review_state
+from rkc_common import OWNED_TYPES, SKIP_DIR_NAMES, STOP, iter_okf, knowledge_root, parse_okf, review_state, word_tokens
 
 DEFAULT_LIMIT = 5
 SEED_RANK = {
@@ -39,7 +48,13 @@ SEED_RANK = {
 
 
 def tokenize(q: str) -> list[str]:
-    return [t for t in re.split(r"\s+", q.strip().lower()) if t]
+    """Whole-word query tokens (stop words dropped, stemmed, identifiers whole)."""
+    return word_tokens(q)
+
+
+K1, B = 1.5, 0.75
+# Field weights: a field's tokens repeat this many times in the BM25 document.
+FIELD_REPEAT = {"title": 3, "id": 2, "description": 2, "tags": 1, "body": 1}
 
 
 RG_ENV_VARS = ("RKC_RG_PATH", "OKF_RG_PATH", "SECOND_BRAIN_RG_PATH")
@@ -68,10 +83,12 @@ def find_rg() -> str | None:
 
 
 def rg_list_files(root: Path, terms: list[str]) -> list[Path] | None:
-    """Prefilter with the first term. Remaining AND happens in Python."""
+    """Every Markdown node under research/ (an empty fixed-string pattern
+    matches every file). ``terms`` is unused: a content prefilter would
+    change the BM25 collection statistics (#406)."""
     rg = find_rg()
     research = root / "research"
-    if not rg or not terms or not research.is_dir():
+    if not rg or not research.is_dir():
         return None
     cmd = [
         rg,
@@ -86,7 +103,7 @@ def rg_list_files(root: Path, terms: list[str]) -> list[Path] | None:
         "!**/catalogs/**",
         "--glob",
         "!**/pr-summaries/**",
-        terms[0],
+        "",
         str(research),
     ]
     try:
@@ -150,13 +167,17 @@ def _rel(root: Path, path: Path) -> str:
     return "/" + path.relative_to(root).as_posix()
 
 
+def _snippet_words(query: str) -> list[str]:
+    return [w for w in re.findall(r"[a-z0-9]+", query.lower()) if w not in STOP and len(w) > 1]
+
+
 def _snippet(body: str, terms: list[str], width: int = 160) -> str:
     low = body.lower()
     pos = -1
     for t in terms:
-        i = low.find(t)
-        if i >= 0:
-            pos = i
+        m = re.search(r"(?<![a-z0-9])" + re.escape(t), low)
+        if m:
+            pos = m.start()
             break
     if pos < 0:
         text = re.sub(r"\s+", " ", body).strip()
@@ -191,55 +212,57 @@ def search(
 
     type_filter = {t.lower() for t in (types or []) if t}
     files, engine = candidate_files(root, terms, use_rg=use_rg)
-    results: list[dict[str, Any]] = []
 
-    for path, fm, body in files:
+    # Every RKC node enters the collection statistics; the type filter applies
+    # to the ranked list, so statistics never depend on the query.
+    nodes: list[tuple[Path, dict, str, dict[str, list[str]]]] = []
+    for path, fm, body in sorted(files, key=lambda c: c[0].as_posix()):
         if fm is None:
             try:
                 fm, body = parse_okf(path)
             except Exception:
                 continue
-        ctype = str(fm.get("type") or "")
-        if ctype not in OWNED_TYPES:
+        if str(fm.get("type") or "") not in OWNED_TYPES:
             continue
+        tags = fm.get("tags") or []
+        fields = {
+            "title": word_tokens(str(fm.get("title") or "")),
+            "id": word_tokens(str(fm.get("id") or "")),
+            "description": word_tokens(str(fm.get("description") or "")),
+            "tags": word_tokens(" ".join(str(t) for t in (tags if isinstance(tags, list) else [tags]))),
+            "body": word_tokens(body or ""),
+        }
+        nodes.append((path, fm, body or "", fields))
+    if not nodes:
+        return [], engine
+
+    docs = [[t for f, toks in fields.items() for t in toks * FIELD_REPEAT[f]] for _p, _fm, _b, fields in nodes]
+    n = len(docs)
+    avgdl = (sum(len(d) for d in docs) / n) or 1.0
+    df: Counter = Counter()
+    for d in docs:
+        df.update(set(d))
+    # AND applies to plain words; identifier tokens (a-b, x.y) only add score.
+    qset_all = {t for t in terms if not re.search(r"[._/-]", t)}
+    qterms = [t for t in terms if df.get(t)]
+    qset = set(qterms)
+    results: list[dict[str, Any]] = []
+    for (path, fm, body, fields), doc in zip(nodes, docs):
+        ctype = str(fm.get("type") or "")
         if type_filter and ctype.lower() not in type_filter:
             continue
-
-        # Filenames are not content: the stem never enters the haystack, so
-        # scan and rg agree on every hit. Display still falls back to the stem.
-        hay_title = str(fm.get("title") or "").lower()
-        hay_desc = str(fm.get("description") or "").lower()
-        hay_tags = " ".join(str(t) for t in (fm.get("tags") or [])).lower()
-        hay_body = (body or "").lower()
-        hay_id = str(fm.get("id") or "").lower()
-        full = f"{hay_title}\n{hay_desc}\n{hay_tags}\n{hay_body}\n{hay_id}"
-
-        score = 0
-        hits: list[str] = []
-        missing = False
-        for term in terms:
-            if term not in full:
-                missing = True
-                break
-            c_title = hay_title.count(term)
-            c_desc = hay_desc.count(term)
-            c_id = hay_id.count(term)
-            c_tags = hay_tags.count(term)
-            c_body = hay_body.count(term)
-            score += c_title * 10 + c_desc * 5 + c_id * 6 + c_tags * 4 + min(c_body, 8)
-            if c_title:
-                hits.append("title")
-            if c_desc:
-                hits.append("description")
-            if c_id:
-                hits.append("id")
-            if c_tags:
-                hits.append("tags")
-            if c_body:
-                hits.append("body")
-        if missing or score <= 0:
+        tf = Counter(t for t in doc if t in qset)
+        # Seed search keeps AND semantics on whole words: every query word
+        # (stop words aside) must be in the node. Scores use whole-tree stats.
+        if any(not tf.get(t) for t in qset_all):
             continue
-
+        score = 0.0
+        for t in qterms:
+            f = tf.get(t, 0)
+            if f:
+                idf = math.log(1 + (n - df[t] + 0.5) / (df[t] + 0.5))
+                score += idf * f * (K1 + 1) / (f + K1 * (1 - B + B * len(doc) / avgdl))
+        hits = [name for name, toks in fields.items() if set(toks) & set(qterms)]
         results.append(
             {
                 "id": fm.get("id") or path.stem,
@@ -248,9 +271,9 @@ def search(
                 "title": fm.get("title") or path.stem,
                 "description": fm.get("description") or "",
                 "status": review_state(fm),
-                "score": score,
-                "hits": sorted(set(hits)),
-                "snippet": _snippet(body or str(fm.get("description") or ""), terms),
+                "score": round(score, 4),
+                "hits": sorted(hits),
+                "snippet": _snippet(body or str(fm.get("description") or ""), _snippet_words(query)),
             }
         )
 
@@ -283,7 +306,7 @@ def render(results: list[dict[str, Any]], query: str, engine: str) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="RKC full-text search (rg → scan)")
-    ap.add_argument("query", help="Search terms (AND)")
+    ap.add_argument("query", help="Search question or terms (BM25, whole words)")
     ap.add_argument("--root", type=Path, default=None)
     ap.add_argument("--type", dest="types", default=None, help="Comma-separated RKC types")
     ap.add_argument("--limit", type=int, default=DEFAULT_LIMIT)
