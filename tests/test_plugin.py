@@ -87,14 +87,47 @@ class PluginPackagingTests(unittest.TestCase):
 
 
 class OkfDeclarationTests(unittest.TestCase):
+    @staticmethod
+    def _frontmatter(text: str) -> dict:
+        """The root frontmatter as key: raw value, so the checks never read the body."""
+        m = re.match(r"\A---\n(.*?)\n---\n", text, re.S)
+        assert m, "root index.md has no frontmatter"
+        return dict(line.split(": ", 1) for line in m.group(1).splitlines() if ": " in line)
+
     def test_368_sample_root_declares_okf_0_3(self) -> None:
         """#368: the sample bundle root declares "0.3", quoted, with an SPDX license."""
-        text = (REPO / "sample-knowledge/index.md").read_text()
-        self.assertTrue(text.startswith("---\n"))
-        self.assertIn('\nokf_version: "0.3"\n', text)
-        self.assertIn("\nlicense: MIT\n", text)
+        fm = self._frontmatter((REPO / "sample-knowledge/index.md").read_text())
+        self.assertEqual(fm["okf_version"], '"0.3"')
+        self.assertEqual(fm["license"], "MIT")
         registry = json.loads((REPO / "schemas/okf-concepts/registry.json").read_text())
         self.assertEqual(registry["okf_version"], "0.3")
+
+    def test_368_ingest_writes_a_declared_root(self) -> None:
+        """#368 review 2: ingest into a tree with no root index.md writes one."""
+        import sys
+        import tempfile
+
+        sys.path.insert(0, str(REPO / "scripts"))
+        from rkc_ingest import ingest_file  # noqa: PLC0415
+
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "dump.md"
+            src.write_text("# Synthetic dump\n\nNorthstar is a fictional detector.\n")
+            fresh = Path(tmp) / "fresh"
+            ingest_file(src, fresh, "grok", "synthetic")
+            fm = self._frontmatter((fresh / "index.md").read_text())
+            self.assertEqual(fm["okf_version"], '"0.3"')
+            self.assertEqual(fm["license"], "MIT")
+            # A tree that already holds notes gets "0.2"; the migration raises it.
+            old = Path(tmp) / "old"
+            (old / "notes").mkdir(parents=True)
+            (old / "notes" / "n.md").write_text("---\ntitle: N\n---\n")
+            ingest_file(src, old, "grok", "synthetic")
+            self.assertEqual(self._frontmatter((old / "index.md").read_text())["okf_version"], '"0.2"')
+            # An existing root is never touched.
+            before = (fresh / "index.md").read_bytes()
+            ingest_file(src, fresh, "claude", "synthetic")
+            self.assertEqual((fresh / "index.md").read_bytes(), before)
 
 
 if __name__ == "__main__":

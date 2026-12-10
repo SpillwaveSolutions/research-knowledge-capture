@@ -4,9 +4,12 @@
 
 - Declare OKF v0.3 (planning-board #368). The sample bundle has a root
   `index.md` with `okf_version: "0.3"` and `license: MIT` (validator W125
-  cleared). The conformance baseline drops 35 entries the v0.3 work fixed.
-  The schema registry says "0.3", and a test fails if the sample root
-  stops declaring it.
+  cleared). The conformance baseline drops 34 entries the v0.3 work fixed
+  (37 to 3). The schema registry says "0.3", and a test fails if the sample
+  root stops declaring it. Ingest into a tree with no root `index.md` writes
+  one: `okf_version: "0.3"` and `license: MIT` for an empty tree, `"0.2"`
+  for a tree that already holds notes (the OKF migration raises it once no
+  file is held). An existing root is never touched.
 
 ## 0.4.0 (2026-12-08)
 

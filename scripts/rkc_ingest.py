@@ -23,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from rkc_common import (
     add_link,
     ensure_area,
+    ensure_root_index,
     ensure_subject,
     iter_type,
     link_target,
@@ -354,6 +355,8 @@ def ingest_file(
     min_source_bytes: int = MIN_SOURCE_BYTES,
 ):
     knowledge = Path(knowledge)
+    # Before ingest writes anything, so its own files never count as notes (#368).
+    ensure_root_index(knowledge, dry_run=dry_run)
     sess = session or IngestSession(knowledge, dry_run=dry_run)
     extractor_version = extractor_version or EXTRACTOR_VERSION
     digest = sha256_file(src)
