@@ -5,6 +5,8 @@
 - Declare OKF v0.3 (planning-board #368). The sample bundle has a root
   `index.md` with `okf_version: "0.3"` and `license: MIT` (validator W125
   cleared). The conformance baseline drops 35 entries the v0.3 work fixed.
+  The schema registry says "0.3", and a test fails if the sample root
+  stops declaring it.
 
 ## 0.4.0 (2026-12-08)
 

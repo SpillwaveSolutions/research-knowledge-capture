@@ -86,5 +86,16 @@ class PluginPackagingTests(unittest.TestCase):
         self.assertIn("research-capturer", names)
 
 
+class OkfDeclarationTests(unittest.TestCase):
+    def test_368_sample_root_declares_okf_0_3(self) -> None:
+        """#368: the sample bundle root declares "0.3", quoted, with an SPDX license."""
+        text = (REPO / "sample-knowledge/index.md").read_text()
+        self.assertTrue(text.startswith("---\n"))
+        self.assertIn('\nokf_version: "0.3"\n', text)
+        self.assertIn("\nlicense: MIT\n", text)
+        registry = json.loads((REPO / "schemas/okf-concepts/registry.json").read_text())
+        self.assertEqual(registry["okf_version"], "0.3")
+
+
 if __name__ == "__main__":
     unittest.main()
