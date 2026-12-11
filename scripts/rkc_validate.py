@@ -9,6 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from rkc_claim_key import normalize
 from rkc_common import (
+    missing_root,
     OWNED_RELS,
     OWNED_TYPES,
     ParseError,
@@ -157,6 +158,10 @@ def main():
     )
     args = ap.parse_args()
     root = knowledge_root(args.root)
+    if args.hook and args.root is None and not (root / "research").is_dir():
+        return 0  # no RKC tree in this project: nothing to validate
+    if missing_root(root):
+        return 1
     try:
         tree = load_tree(root)
         errs = validate(root, tree=tree)

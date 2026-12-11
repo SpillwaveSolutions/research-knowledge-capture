@@ -202,5 +202,30 @@ class SectionTests(unittest.TestCase):
         self.assertTrue(card["results"])
 
 
+
+class RootAndStatsTests(unittest.TestCase):
+    """RKC#60 and #406."""
+
+    def test_bad_root_errors_instead_of_reading_sample(self):
+        import subprocess
+        bad = Path(tempfile.mkdtemp())
+        for script in ("rkc_sections.py", "rkc_search.py", "rkc_validate.py", "rkc_pack.py"):
+            args = ["q"] if script in ("rkc_sections.py", "rkc_search.py") else (["x"] if script == "rkc_pack.py" else [])
+            proc = subprocess.run([sys.executable, str(Path(__file__).resolve().parents[1] / "scripts" / script), *args,
+                                   "--root", str(bad)], capture_output=True, text=True)
+            self.assertEqual(proc.returncode, 1, (script, proc.stdout, proc.stderr))
+            self.assertIn("knowledge root not found", proc.stderr, script)
+            self.assertNotIn("sample-knowledge/research", proc.stdout, script)
+
+    def test_knowledge_root_never_returns_sample(self):
+        from rkc_common import knowledge_root, plugin_root
+        bad = Path(tempfile.mkdtemp())
+        self.assertEqual(knowledge_root(bad), bad)
+        self.assertNotEqual(knowledge_root(bad), plugin_root() / "sample-knowledge")
+
+    def test_stop_words_dropped(self):
+        from rkc_sections import tokens
+        self.assertEqual(tokens("what if the pstack version is"), ["pstack", "version"])
+
 if __name__ == "__main__":
     unittest.main()

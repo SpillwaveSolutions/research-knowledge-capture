@@ -338,13 +338,76 @@ def iter_type(knowledge: Path, type_name: str):
 
 
 def knowledge_root(start: Path | None = None) -> Path:
-    start = start or Path.cwd()
-    for cand in [start, start / "knowledge", plugin_root() / "sample-knowledge"]:
+    """The knowledge root: ``start`` (default: the working directory) or its
+    ``knowledge/`` child.
+
+    Never falls back to the plugin's fictional ``sample-knowledge`` (RKC#60):
+    a wrong root used to answer confidently from sample data. When neither
+    candidate holds a bundle, the path given (or ``./knowledge``) is returned
+    unchanged so the caller's "knowledge root not found" check fires. Pass
+    ``--root <plugin>/sample-knowledge`` to read the sample on purpose.
+    """
+    base = Path(start) if start is not None else Path.cwd()
+    for cand in [base, base / "knowledge"]:
         if (cand / "research").exists():
             return cand
         if cand.name == "knowledge" and cand.exists():
             return cand
-    return plugin_root() / "sample-knowledge"
+    return base if start is not None else base / "knowledge"
+
+
+# English stop words (the common NLTK list plus question words). Retrieval
+# matches whole word tokens only, so dropping these never hides a longer word.
+STOP = frozenset(
+    """a about above after again against all am an and any are aren as at be because
+been before being below between both but by can cannot could couldn did didn do does
+doesn doing don down during each few for from further had hadn has hasn have haven
+having he her here hers herself him himself his how i if in into is isn it its itself
+just ll me more most my myself no nor not now of off on once only or other ought our
+ours ourselves out over own re same shan she should shouldn so some such than that the
+their theirs them themselves then there these they this those through to too under
+until up ve very was wasn we were weren what when where which while who whom why will
+with won would wouldn you your yours yourself yourselves""".split()
+)
+
+
+def stem(t: str) -> str:
+    for suf in ("ing", "ies", "ed", "es", "s"):
+        if len(t) > len(suf) + 3 and t.endswith(suf):
+            return t[: -len(suf)]
+    return t
+
+
+# A ticket-style reference (IF-123, PR-123, JIRA-42) is one token, matched whole,
+# and is never split: its letter part can be a stop word ("if"), and its number
+# alone would match PR-123 or "if 123 rows" (planning-board #406 IF probe).
+REF_RE = re.compile(r"(?<![A-Za-z0-9_.-])[A-Za-z][A-Za-z0-9]{0,15}-\d+(?![A-Za-z0-9_-])")
+_REF_TOKEN = re.compile(r"[a-z][a-z0-9]{0,15}-\d+")
+
+
+def is_ref(token: str) -> bool:
+    """True for a whole reference token such as ``if-123``."""
+    return bool(_REF_TOKEN.fullmatch(token))
+
+
+def word_tokens(text: str) -> list[str]:
+    """Whole-word retrieval tokens: lowercase words (stop words dropped,
+    stemmed), plus identifiers kept whole (agent-skills, anthropics/skills,
+    v0.15.51). References (IF-123) are kept whole and not split. Never substrings."""
+    refs = [m.group(0).lower() for m in REF_RE.finditer(text)]
+    low = REF_RE.sub(" ", text).lower()
+    out = [stem(w) for w in re.findall(r"[a-z0-9]+", low) if w not in STOP]
+    out += re.findall(r"[a-z0-9]+(?:[._/-][a-z0-9]+)+", low)
+    return out + refs
+
+
+def missing_root(kr: Path) -> bool:
+    """True (and an error on stderr) when ``kr`` holds no ``research/`` tree."""
+    if (kr / "research").is_dir():
+        return False
+    print(f"error: knowledge root not found: {kr} (no research/ folder). "
+          "Pass --root <bundle>; the plugin never falls back to sample-knowledge.", file=sys.stderr)
+    return True
 
 
 def resolve_asset(root: Path, asset_path: str) -> Path:
