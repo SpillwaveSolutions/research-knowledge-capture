@@ -23,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from rkc_common import (
     add_link,
     ensure_area,
+    ensure_root_index,
     ensure_subject,
     iter_type,
     link_target,
@@ -364,6 +365,8 @@ def ingest_file(
     subj_title = (subject_title or "").strip() or None
     existing = sess.find(ingest_key)
     if existing:
+        # A replay of an ingested source still gives a tree with no root one (#368 review 4).
+        ensure_root_index(knowledge, dry_run=dry_run)
         sid, spath, _ = ensure_subject(knowledge, subject, subj_title, dry_run=dry_run)
         existing["subject_id"] = existing.get("subject_id") or sid
         spine = _link_spine(spath, existing.get("task_id"), area, knowledge, sid, dry_run)
@@ -402,6 +405,11 @@ def ingest_file(
             "idempotent": False,
         }
 
+    # After the source hash and the empty-source skip, so a skipped ingest, or
+    # one whose source cannot be read, leaves no root behind (#368 review 3),
+    # and before ingest writes
+    # anything new, so its own files never count as notes (#368).
+    ensure_root_index(knowledge, dry_run=dry_run)
     hash_hit = sess.find_other_version(digest, prompt_hash, extractor_version)
     if hash_hit and not allow_reextract:
         hit = hash_hit

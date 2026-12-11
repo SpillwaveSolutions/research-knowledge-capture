@@ -612,6 +612,41 @@ def _carry_mirror(previous_body, body: str, links: list) -> str:
     return new
 
 
+def ensure_root_index(knowledge: Path, *, dry_run: bool = False) -> str | None:
+    """Give a knowledge tree with no root index.md one (OKF v0.3 section 8.1, #368).
+
+    An empty tree declares okf_version "0.3" with license MIT. A tree that
+    already holds notes declares "0.2": 0.3 is a promise about every file, and
+    the OKF migration (second-brain-core okf_migrate.py) raises it once no
+    file is held. Dot folders such as .github are not notes. An existing root
+    is never touched. Returns the version written, or None.
+    """
+    knowledge = Path(knowledge)
+    root = knowledge / "index.md"
+    if root.exists() or root.is_symlink():
+        return None
+    populated = knowledge.is_dir() and any(
+        not any(part.startswith(".") for part in p.relative_to(knowledge).parts)
+        for p in knowledge.rglob("*.md")
+    )
+    version = "0.2" if populated else "0.3"
+    if dry_run:
+        return version
+    knowledge.mkdir(parents=True, exist_ok=True)
+    try:
+        handle = root.open("x", encoding="utf-8")  # never overwrite a root written meanwhile
+    except FileExistsError:
+        return None
+    with handle:
+        handle.write(
+            f'---\nokf_version: "{version}"\ntitle: Research knowledge\n'
+            "description: Research sources, claims and findings captured by RKC.\n"
+            f'license: MIT\ntimestamp: "{_now_iso()}"\n---\n\n'
+            "# Research knowledge\n\nResearch nodes live under [research](/research/).\n"
+        )
+    return version
+
+
 def write_okf(path: Path, fm: dict, body: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     body = (body or "").lstrip("\n")
