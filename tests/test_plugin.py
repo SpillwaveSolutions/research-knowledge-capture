@@ -130,5 +130,25 @@ class OkfDeclarationTests(unittest.TestCase):
             self.assertEqual((fresh / "index.md").read_bytes(), before)
 
 
+    def test_368_review3_skipped_or_failed_ingest_writes_no_root(self) -> None:
+        """#368 review 3: the root is written after the hash and the empty-source skip."""
+        import sys
+        import tempfile
+
+        sys.path.insert(0, str(REPO / "scripts"))
+        from rkc_ingest import ingest_file  # noqa: PLC0415
+
+        with tempfile.TemporaryDirectory() as tmp:
+            empty = Path(tmp) / "empty.md"
+            empty.write_text("")
+            tree = Path(tmp) / "tree"
+            out = ingest_file(empty, tree, "grok", "synthetic")
+            self.assertIn("skipped", out)
+            self.assertFalse((tree / "index.md").exists())
+            with self.assertRaises(OSError):
+                ingest_file(Path(tmp) / "missing.md", tree, "grok", "synthetic")
+            self.assertFalse((tree / "index.md").exists())
+
+
 if __name__ == "__main__":
     unittest.main()

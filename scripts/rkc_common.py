@@ -583,13 +583,17 @@ def ensure_root_index(knowledge: Path, *, dry_run: bool = False) -> str | None:
     if dry_run:
         return version
     knowledge.mkdir(parents=True, exist_ok=True)
-    root.write_text(
-        f'---\nokf_version: "{version}"\ntitle: Research knowledge\n'
-        "description: Research sources, claims and findings captured by RKC.\n"
-        f'license: MIT\ntimestamp: "{_now_iso()}"\n---\n\n'
-        "# Research knowledge\n\nResearch nodes live under [research](/research/).\n",
-        encoding="utf-8",
-    )
+    try:
+        handle = root.open("x", encoding="utf-8")  # never overwrite a root written meanwhile
+    except FileExistsError:
+        return None
+    with handle:
+        handle.write(
+            f'---\nokf_version: "{version}"\ntitle: Research knowledge\n'
+            "description: Research sources, claims and findings captured by RKC.\n"
+            f'license: MIT\ntimestamp: "{_now_iso()}"\n---\n\n'
+            "# Research knowledge\n\nResearch nodes live under [research](/research/).\n"
+        )
     return version
 
 

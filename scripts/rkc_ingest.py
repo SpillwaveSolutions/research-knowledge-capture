@@ -355,8 +355,6 @@ def ingest_file(
     min_source_bytes: int = MIN_SOURCE_BYTES,
 ):
     knowledge = Path(knowledge)
-    # Before ingest writes anything, so its own files never count as notes (#368).
-    ensure_root_index(knowledge, dry_run=dry_run)
     sess = session or IngestSession(knowledge, dry_run=dry_run)
     extractor_version = extractor_version or EXTRACTOR_VERSION
     digest = sha256_file(src)
@@ -405,6 +403,10 @@ def ingest_file(
             "idempotent": False,
         }
 
+    # After the source hash and the empty-source skip, so a skipped or failed
+    # ingest leaves no root behind (#368 review 3), and before ingest writes
+    # anything new, so its own files never count as notes (#368).
+    ensure_root_index(knowledge, dry_run=dry_run)
     hash_hit = sess.find_other_version(digest, prompt_hash, extractor_version)
     if hash_hit and not allow_reextract:
         hit = hash_hit
