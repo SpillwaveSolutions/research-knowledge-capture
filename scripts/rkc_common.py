@@ -16,6 +16,7 @@ except ImportError:
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from okf_edges import edge_target as _edge_target, mirror_body, transition_links  # noqa: E402
 from okf_lifecycle import REVIEW_KEY, STATUSES, map_status, review_word  # noqa: E402
+import okf_stem  # noqa: E402
 
 
 def review_state(fm: dict):
@@ -372,10 +373,9 @@ with won would wouldn you your yours yourself yourselves""".split()
 
 
 def stem(t: str) -> str:
-    for suf in ("ing", "ies", "ed", "es", "s"):
-        if len(t) > len(suf) + 3 and t.endswith(suf):
-            return t[: -len(suf)]
-    return t
+    """Porter2 stem (``okf_stem``). Index and query both call this, so
+    "query"/"queries" and "release"/"released" land on one token."""
+    return okf_stem.stem(t)
 
 
 # A ticket-style reference (IF-123, PR-123, JIRA-42) is one token, matched whole,

@@ -303,5 +303,53 @@ class WholeWordStatsTests(unittest.TestCase):
         only, _ = search(t, "retry budget", types=["Finding"], use_rg=False)
         self.assertEqual([(h["path"], h["score"]) for h in all_], [(h["path"], h["score"]) for h in only])
 
+
+class StemmingWholeWordTests(unittest.TestCase):
+    """Porter2 stemming on index and query; "if" never matches notify/diff."""
+
+    PAIRS = [("table", "tables"), ("pipeline", "pipelines"), ("class", "classes"),
+             ("process", "processes"), ("create", "created"), ("query", "queries"),
+             ("source", "sources"), ("release", "released"), ("use", "used"),
+             ("run", "running"), ("status", "statuses"), ("schedule", "scheduled")]
+
+    def test_frozen_porter2_stems(self):
+        import okf_stem
+        frozen = {"queries": "queri", "query": "queri", "released": "releas", "tables": "tabl",
+                  "classes": "class", "processes": "process", "created": "creat", "used": "use",
+                  "running": "run", "notify": "notifi", "diff": "diff", "logging": "log"}
+        for word, want in frozen.items():
+            self.assertEqual(okf_stem.stem(word), want, word)
+
+    def test_inflections_share_one_token(self):
+        from rkc_common import word_tokens
+        for a, b in self.PAIRS:
+            self.assertEqual(word_tokens(a), word_tokens(b), (a, b))
+        # identifiers stay whole next to their stemmed parts
+        toks = word_tokens("anthropics/skills v0.15.51 agent-skills")
+        for t in ("anthropics/skills", "v0.15.51", "agent-skills", "skill", "agent"):
+            self.assertIn(t, toks, t)
+
+    def _tree(self) -> Path:
+        tmp = Path(tempfile.mkdtemp())
+        d = tmp / "research" / "findings"
+        d.mkdir(parents=True)
+        rows = {"a": ("Notifier", "We notify owners and diff the tables nightly."),
+                "b": ("Gate", "Run the gate if the pipeline was created.")}
+        for slug, (title, body) in rows.items():
+            (d / f"{slug}.md").write_text(
+                f"---\ntype: Finding\nid: finding.x.{slug}\ntitle: {title}\n---\n\n{body}\n", encoding="utf-8")
+        return tmp
+
+    def test_if_never_matches_notify_or_diff(self):
+        t = self._tree()
+        for q in ("if", "ie", "tif"):
+            self.assertEqual(search(t, q, use_rg=False)[0], [], q)
+
+    def test_search_matches_inflected_forms(self):
+        t = self._tree()
+        self.assertEqual([h["path"] for h in search(t, "table", use_rg=False)[0]], ["/research/findings/a.md"])
+        self.assertEqual([h["path"] for h in search(t, "pipelines", use_rg=False)[0]], ["/research/findings/b.md"])
+
+
 if __name__ == "__main__":
     unittest.main()
