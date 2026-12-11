@@ -124,10 +124,16 @@ class OkfDeclarationTests(unittest.TestCase):
             (old / "notes" / "n.md").write_text("---\ntitle: N\n---\n")
             ingest_file(src, old, "grok", "synthetic")
             self.assertEqual(self._frontmatter((old / "index.md").read_text())["okf_version"], '"0.2"')
-            # An existing root is never touched.
+            # An existing root is never touched, also by a new source that reaches the writer.
             before = (fresh / "index.md").read_bytes()
-            ingest_file(src, fresh, "claude", "synthetic")
+            other = Path(tmp) / "other.md"
+            other.write_text("# Second synthetic dump\n\nLumenfield is a fictional lab.\n")
+            ingest_file(other, fresh, "claude", "synthetic")
             self.assertEqual((fresh / "index.md").read_bytes(), before)
+            # A replay of an ingested source still writes a missing root (#368 review 4).
+            (fresh / "index.md").unlink()
+            ingest_file(src, fresh, "grok", "synthetic")
+            self.assertTrue((fresh / "index.md").is_file())
 
 
     def test_368_review3_skipped_or_failed_ingest_writes_no_root(self) -> None:
