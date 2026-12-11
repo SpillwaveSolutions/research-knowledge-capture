@@ -15,7 +15,7 @@ TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 # from passing vacuously.
 python3 -c "import glob,yaml; fs=sorted(glob.glob('.github/workflows/*.yml')); assert fs, 'no workflows found'; [yaml.safe_load(open(f)) for f in fs]"
 
-python3 -m py_compile scripts/rkc_*.py
+python3 -m py_compile scripts/rkc_*.py scripts/okf_stem.py
 
 python3 tests/test_plugin.py
 python3 tests/test_rkc.py
