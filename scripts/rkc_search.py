@@ -32,7 +32,7 @@ from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from rkc_common import OWNED_TYPES, SKIP_DIR_NAMES, STOP, iter_okf, knowledge_root, parse_okf, review_state, word_tokens
+from rkc_common import OWNED_TYPES, SKIP_DIR_NAMES, STOP, is_ref, iter_okf, knowledge_root, parse_okf, review_state, word_tokens
 
 DEFAULT_LIMIT = 5
 SEED_RANK = {
@@ -243,7 +243,8 @@ def search(
     for d in docs:
         df.update(set(d))
     # AND applies to plain words; identifier tokens (a-b, x.y) only add score.
-    qset_all = {t for t in terms if not re.search(r"[._/-]", t)}
+    # A reference (IF-123) is required too: it is the whole point of the query.
+    qset_all = {t for t in terms if not re.search(r"[._/-]", t) or is_ref(t)}
     qterms = [t for t in terms if df.get(t)]
     qset = set(qterms)
     results: list[dict[str, Any]] = []

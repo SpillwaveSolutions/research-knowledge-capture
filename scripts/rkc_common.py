@@ -378,14 +378,27 @@ def stem(t: str) -> str:
     return t
 
 
+# A ticket-style reference (IF-123, PR-123, JIRA-42) is one token, matched whole,
+# and is never split: its letter part can be a stop word ("if"), and its number
+# alone would match PR-123 or "if 123 rows" (planning-board #406 IF probe).
+REF_RE = re.compile(r"(?<![A-Za-z0-9_.-])[A-Za-z][A-Za-z0-9]{0,15}-\d+(?![A-Za-z0-9_-])")
+_REF_TOKEN = re.compile(r"[a-z][a-z0-9]{0,15}-\d+")
+
+
+def is_ref(token: str) -> bool:
+    """True for a whole reference token such as ``if-123``."""
+    return bool(_REF_TOKEN.fullmatch(token))
+
+
 def word_tokens(text: str) -> list[str]:
     """Whole-word retrieval tokens: lowercase words (stop words dropped,
     stemmed), plus identifiers kept whole (agent-skills, anthropics/skills,
-    v0.15.51). Never substrings."""
-    low = text.lower()
+    v0.15.51). References (IF-123) are kept whole and not split. Never substrings."""
+    refs = [m.group(0).lower() for m in REF_RE.finditer(text)]
+    low = REF_RE.sub(" ", text).lower()
     out = [stem(w) for w in re.findall(r"[a-z0-9]+", low) if w not in STOP]
     out += re.findall(r"[a-z0-9]+(?:[._/-][a-z0-9]+)+", low)
-    return out
+    return out + refs
 
 
 def missing_root(kr: Path) -> bool:
