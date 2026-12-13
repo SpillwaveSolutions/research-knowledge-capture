@@ -390,13 +390,18 @@ def is_ref(token: str) -> bool:
     return bool(_REF_TOKEN.fullmatch(token))
 
 
-def word_tokens(text: str) -> list[str]:
+def word_tokens(text: str, exact: frozenset[str] | set[str] = frozenset()) -> list[str]:
     """Whole-word retrieval tokens: lowercase words (stop words dropped,
     stemmed), plus identifiers kept whole (agent-skills, anthropics/skills,
-    v0.15.51). References (IF-123) are kept whole and not split. Never substrings."""
+    v0.15.51). References (IF-123) are kept whole and not split. Never substrings.
+
+    A word in ``exact`` is not stemmed: it becomes the token ``=word`` (one
+    token for one word, so document lengths do not change). Search passes the
+    query words that occur as written in the tree, so "tooling" matches
+    "tooling" and not every "tool" (#406 lab score, L4)."""
     refs = [m.group(0).lower() for m in REF_RE.finditer(text)]
     low = REF_RE.sub(" ", text).lower()
-    out = [stem(w) for w in re.findall(r"[a-z0-9]+", low) if w not in STOP]
+    out = [("=" + w) if w in exact else stem(w) for w in re.findall(r"[a-z0-9]+", low) if w not in STOP]
     out += re.findall(r"[a-z0-9]+(?:[._/-][a-z0-9]+)+", low)
     return out + refs
 
