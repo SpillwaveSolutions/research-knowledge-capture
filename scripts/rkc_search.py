@@ -32,7 +32,7 @@ from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from rkc_common import OWNED_TYPES, SKIP_DIR_NAMES, STOP, is_ref, iter_okf, knowledge_root, parse_okf, review_state, word_tokens
+from rkc_common import OWNED_TYPES, REF_RE, SKIP_DIR_NAMES, STOP, is_ref, iter_okf, knowledge_root, parse_okf, review_state, stem, word_tokens
 
 DEFAULT_LIMIT = 5
 SEED_RANK = {
@@ -215,7 +215,7 @@ def search(
 
     # Every RKC node enters the collection statistics; the type filter applies
     # to the ranked list, so statistics never depend on the query.
-    nodes: list[tuple[Path, dict, str, dict[str, list[str]]]] = []
+    raw: list[tuple[Path, dict, str, dict[str, str]]] = []
     for path, fm, body in sorted(files, key=lambda c: c[0].as_posix()):
         if fm is None:
             try:
@@ -225,16 +225,33 @@ def search(
         if str(fm.get("type") or "") not in OWNED_TYPES:
             continue
         tags = fm.get("tags") or []
-        fields = {
-            "title": word_tokens(str(fm.get("title") or "")),
-            "id": word_tokens(str(fm.get("id") or "")),
-            "description": word_tokens(str(fm.get("description") or "")),
-            "tags": word_tokens(" ".join(str(t) for t in (tags if isinstance(tags, list) else [tags]))),
-            "body": word_tokens(body or ""),
+        texts = {
+            "title": str(fm.get("title") or ""),
+            "id": str(fm.get("id") or ""),
+            "description": str(fm.get("description") or ""),
+            "tags": " ".join(str(t) for t in (tags if isinstance(tags, list) else [tags])),
+            "body": body or "",
         }
-        nodes.append((path, fm, body or "", fields))
-    if not nodes:
+        raw.append((path, fm, body or "", texts))
+    if not raw:
         return [], engine
+
+    # A query word that the stemmer would shorten, and that occurs as written
+    # somewhere in the tree, is matched as written (see word_tokens ``exact``).
+    words = {w for w in re.findall(r"[a-z0-9]+", REF_RE.sub(" ", query).lower()) if w not in STOP}
+    shortened = {w for w in words if stem(w) != w}
+    exact: set[str] = set()
+    if shortened:
+        seen: set[str] = set()
+        for _p, _fm, _b, texts in raw:
+            seen.update(re.findall(r"[a-z0-9]+", REF_RE.sub(" ", " ".join(texts.values())).lower()))
+        exact = shortened & seen
+    terms = word_tokens(query, exact)
+
+    nodes: list[tuple[Path, dict, str, dict[str, list[str]]]] = [
+        (path, fm, body, {f: word_tokens(t, exact) for f, t in texts.items()})
+        for path, fm, body, texts in raw
+    ]
 
     docs = [[t for f, toks in fields.items() for t in toks * FIELD_REPEAT[f]] for _p, _fm, _b, fields in nodes]
     n = len(docs)

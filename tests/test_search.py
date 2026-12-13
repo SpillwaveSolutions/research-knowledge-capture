@@ -22,6 +22,36 @@ QID = "question.loop-policy.01J8X000000000000000000004"
 SUBJ = "subject.loop-policy.01J8X000000000000000000001"
 
 
+class ExactFormTests(unittest.TestCase):
+    """#406 lab score (L4): a query word that occurs as written in the tree is
+    matched as written, so "tooling" no longer matches every "tool" page."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        d = self.tmp / "research" / "claims"
+        d.mkdir(parents=True)
+        pages = {"c1": ("Tooling audit", "The tooling budget doubled."),
+                 "c2": ("Tool choice", "Pick one tool per team."),
+                 "c3": ("Tools list", "Tools we reviewed.")}
+        for cid, (title, body) in pages.items():
+            (d / f"{cid}.md").write_text(
+                f"---\ntype: Claim\nid: claim.{cid}\ntitle: {title}\n---\n\n{body}\n", encoding="utf-8")
+
+    def tearDown(self):
+        import shutil
+        shutil.rmtree(self.tmp, True)
+
+    def ids(self, q):
+        return [r["id"] for r in search(self.tmp, q, use_rg=False, limit=10)[0]]
+
+    def test_exact_word_matches_as_written(self):
+        self.assertEqual(self.ids("tooling"), ["claim.c1"])
+
+    def test_word_absent_as_written_still_stems(self):
+        # "tool" is not shortened by the stemmer, so it keeps matching every form.
+        self.assertEqual(sorted(self.ids("tool")), ["claim.c1", "claim.c2", "claim.c3"])
+
+
 class SearchUnitTests(unittest.TestCase):
     def test_and_terms_hit_finding(self):
         results, engine = search(SAMPLE, "false civic alerts", use_rg=False, limit=5)
