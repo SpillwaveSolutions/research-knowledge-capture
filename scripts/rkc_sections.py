@@ -259,20 +259,29 @@ _FACETS = {"commit": ("commit",), "fork": ("fork",), "star": ("star",), "version
            "skill": ("skill",), "install": ("install",), "contributor": ("contributor",)}
 
 
+# Facets match as word prefixes ("creat" -> created, creation). These
+# continuations are other words, not inflections: "start" is not "star",
+# "committee" is not "commit".
+_PREFIX_NOT = {"star": "t", "commit": "tee"}
+
+
 def facet_terms(question: str, sources: list[Source], anchors: list[str]) -> list[str]:
     """Non-entity words that name WHAT is asked (commit, forks, stars, version).
     They are generic for naming a report but decide which section holds the value."""
     q = question.lower()
     out: list[str] = []
     for key, forms in _FACETS.items():
-        if re.search(r"(?<![-/])\b" + key, q):  # not the "skills" inside agent-skills
+        block = f"(?!{_PREFIX_NOT[key]})" if key in _PREFIX_NOT else ""
+        if re.search(r"(?<![-/])\b" + key + block, q):  # not the "skills" inside agent-skills
             out += [f for f in forms if f not in anchors]
     return out
 
 
 def _has_word(text: str, word: str, prefix: bool = False) -> bool:
     """``word`` as a whole token in ``text`` (or as a word prefix)."""
-    tail = "" if prefix else r"(?![a-z0-9])"
+    tail = r"(?![a-z0-9])"
+    if prefix:
+        tail = f"(?!{_PREFIX_NOT[word]})" if word in _PREFIX_NOT else ""
     return re.search(r"(?<![a-z0-9])" + re.escape(word) + tail, text) is not None
 
 

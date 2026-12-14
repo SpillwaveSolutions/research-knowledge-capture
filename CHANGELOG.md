@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+Stemming and facet fix (stacked on the #60 retriever fix). What changes for
+you:
+
+- **Real stemming.** The old suffix chopper stripped "es" before "s", never
+  restored a final "e" and dropped "ies" without adding "y", so
+  "query"/"queries", "table"/"tables", "release"/"released" and
+  "source"/"sources" were different tokens (14 of 15 common pairs split).
+  Seed search and section ranking now use Porter2 (Snowball English) from the
+  new stdlib-only `scripts/okf_stem.py`, on both the index and the query
+  side. Identifiers (agent-skills, anthropics/skills, v0.15.51) stay whole.
+- **Facets skip other words.** The "star" facet fired on "start" and the
+  "commit" facet on "committee". Both now skip those continuations.
+
+### Methodology
+
+- `okf_stem.py` matches snowballstemmer 2.2.0 on all 42,646 words of
+  snowball-data's english/voc.txt. The same file (sha256 8ec784f0) ships in
+  SAC, PKC, RKC and DEKC.
+- Four new tests fail on the base branch and pass here. "if", "ie" and "tif"
+  still match nothing in notes that say "notify" and "diff".
+- Ranking changes, so this needs a retrieval-lab score (one lever, RKC read)
+  and a Tech Council review before merge.
+
 - Declare OKF v0.3 (planning-board #368). The sample bundle has a root
   `index.md` with `okf_version: "0.3"` and `license: MIT` (validator W125
   cleared). The conformance baseline drops 34 entries the v0.3 work fixed

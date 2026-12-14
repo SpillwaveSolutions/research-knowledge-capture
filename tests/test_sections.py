@@ -227,5 +227,26 @@ class RootAndStatsTests(unittest.TestCase):
         from rkc_sections import tokens
         self.assertEqual(tokens("what if the pstack version is"), ["pstack", "version"])
 
+
+class FacetPrefixTests(unittest.TestCase):
+    """Facets are word prefixes, but "start" is not "star" and "committee"
+    is not "commit"."""
+
+    def test_facet_keys_skip_other_words(self):
+        from rkc_sections import facet_terms
+        self.assertEqual(facet_terms("When did the project start?", [], []), [])
+        self.assertEqual(facet_terms("Who sits on the committee?", [], []), [])
+        self.assertIn("star", facet_terms("How many stars does it have?", [], []))
+        self.assertIn("commit", facet_terms("Which commits landed?", [], []))
+
+    def test_facet_prefix_match_skips_other_words(self):
+        from rkc_sections import _has_word
+        self.assertFalse(_has_word("we started in may", "star", prefix=True))
+        self.assertFalse(_has_word("the committee met", "commit", prefix=True))
+        self.assertTrue(_has_word("it has 40 stars", "star", prefix=True))
+        self.assertTrue(_has_word("three commits", "commit", prefix=True))
+        self.assertTrue(_has_word("created in 2024", "creat", prefix=True))
+
+
 if __name__ == "__main__":
     unittest.main()
