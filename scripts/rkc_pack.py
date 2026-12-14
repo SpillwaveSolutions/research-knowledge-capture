@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from rkc_common import iter_okf, knowledge_root, link_target, parse_okf, review_state, trust_tier
+from rkc_common import iter_okf, knowledge_root, link_target, missing_root, parse_okf, review_state, trust_tier
 import okf_rank
 
 STATUS_RANK = {"accepted": 0, "reviewed": 1, "draft": 2, "rejected": 3, "superseded": 4}
@@ -331,12 +331,15 @@ def main():
         max_hops = DEFAULT_MAX_HOPS if args.max_hops is None else args.max_hops
         max_nodes = DEFAULT_MAX_NODES if args.max_nodes is None else args.max_nodes
     kr = knowledge_root(args.root)
+    if missing_root(kr):
+        return 1
     result = pack(kr, args.root_id, max_hops, max_nodes, args.max_tokens)
     if args.summary:
         print(format_summary(result), end="")
     else:
         print(json.dumps(result, indent=2))
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

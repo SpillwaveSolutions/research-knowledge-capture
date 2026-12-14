@@ -16,7 +16,7 @@ import json
 import sys
 from pathlib import Path
 
-from rkc_common import knowledge_root, mirror_edges
+from rkc_common import knowledge_root, mirror_edges, missing_root
 
 
 def main() -> int:
@@ -25,6 +25,8 @@ def main() -> int:
     ap.add_argument("--check", action="store_true", help="report only; exit 1 when a mirror is missing")
     args = ap.parse_args()
     root = knowledge_root(args.root)
+    if missing_root(root):
+        return 1
     report = mirror_edges(root, apply=not args.check)
     print(json.dumps({**report, "applied": not args.check}, indent=2))
     return 1 if args.check and report["changed"] else 0

@@ -8,7 +8,12 @@ SourceDocument, splits them into short sections, and ranks the sections for a
 question. Everything is computed in Python at query time. Nothing is indexed
 or written. No Chroma, Kuzu, or SQLite.
 
-Retrieval recipe (measured on a six-report research corpus, see CHANGELOG 0.3.0 and 0.3.1):
+Retrieval recipe (measured on a six-report research corpus, see CHANGELOG 0.3.0 and 0.3.1;
+being re-measured after the #406 tokenizer fix):
+
+0. Words are matched as whole tokens with English stop words dropped, and
+   BM25 statistics come from every section of every report, not from the
+   sections of the reports a question names.
 
 1. Reference lists ("Sources used", "References", ...), link URLs and footnote
    markers are stripped before sections are cut.
@@ -42,7 +47,7 @@ from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from rkc_common import iter_okf, knowledge_root, review_state
+from rkc_common import iter_okf, knowledge_root, review_state, word_tokens
 
 SECTION_CHARS = 1500
 TOP_K = 5
@@ -70,21 +75,10 @@ upstream official source ledger claim research their they this that them other e
 figure way skills skill pack packs repository repo""".split())
 
 
-def _stem(t: str) -> str:
-    for suf in ("ing", "ies", "ed", "es", "s"):
-        if len(t) > len(suf) + 3 and t.endswith(suf):
-            return t[: -len(suf)]
-    return t
-
-
 def tokens(text: str) -> list[str]:
-    """Lowercase words, stemmed, plus identifiers kept whole and split
-    (agent-skills, anthropics/skills, v0.15.51, FOO_BAR)."""
-    low = text.lower()
-    out = [_stem(w) for w in re.findall(r"[a-z0-9]+", low)]
-    for ident in re.findall(r"[a-z0-9]+(?:[._/-][a-z0-9]+)+", low):
-        out.append(ident)
-    return out
+    """Whole-word tokens, stop words dropped, stemmed, plus identifiers kept
+    whole (agent-skills, anthropics/skills, v0.15.51, FOO_BAR)."""
+    return word_tokens(text)
 
 
 _CUT = "\x00"  # marks a removed line; sections never span one
@@ -276,14 +270,28 @@ def facet_terms(question: str, sources: list[Source], anchors: list[str]) -> lis
     return out
 
 
-def bm25(sections: list[Section], query: list[str], k1: float = 1.5, b: float = 0.75) -> dict[int, float]:
-    n = len(sections)
-    if not n:
-        return {}
-    avg = sum(len(s.toks) for s in sections) / n
+def _has_word(text: str, word: str, prefix: bool = False) -> bool:
+    """``word`` as a whole token in ``text`` (or as a word prefix)."""
+    tail = "" if prefix else r"(?![a-z0-9])"
+    return re.search(r"(?<![a-z0-9])" + re.escape(word) + tail, text) is not None
+
+
+def section_stats(sections: list[Section]) -> tuple[int, Counter, float]:
+    """(section count, document frequency, average length) over ``sections``."""
     df: Counter = Counter()
     for s in sections:
         df.update(set(s.toks))
+    n = len(sections)
+    return n, df, (sum(len(s.toks) for s in sections) / n if n else 1.0) or 1.0
+
+
+def bm25(sections: list[Section], query: list[str], k1: float = 1.5, b: float = 0.75,
+         stats: tuple[int, Counter, float] | None = None) -> dict[int, float]:
+    """BM25 over ``sections``. ``stats`` are collection statistics from every
+    section of every report; without them the pool's own are used."""
+    if not sections:
+        return {}
+    n, df, avg = stats or section_stats(sections)
     scores: dict[int, float] = {}
     qset = set(query)
     for i, s in enumerate(sections):
@@ -311,7 +319,10 @@ def find_sections(root: Path, question: str, *, top_k: int = TOP_K, per_report: 
     skip = exclude or set()
     pool = [s for src in pool_src for s in src.sections
             if f"{src.asset_path}:{s.start_line}-{s.end_line}" not in skip]
-    sc = bm25(pool, tokens(question))
+    # Collection statistics come from every section of every report, so a
+    # word's weight does not depend on which reports the question names.
+    stats = section_stats([s for src in sources for s in src.sections])
+    sc = bm25(pool, tokens(question), stats=stats)
     order = sorted(range(len(pool)), key=lambda i: -sc.get(i, 0.0))
     order = [i for i in order if sc.get(i, 0.0) > 0]
     if disagree:
@@ -323,10 +334,12 @@ def find_sections(root: Path, question: str, *, top_k: int = TOP_K, per_report: 
             if anc:
                 def rank(i: int) -> tuple[int, int]:
                     body = pool[i].text.lower() + (" " + pool[i].ctx if anchor_ctx else "")
-                    r = sum(a in body for a in anc)
+                    # whole anchors only ("pstack" never matches inside a longer word)
+                    r = sum(_has_word(body, a) for a in anc)
                     # the facet (commit, forks, created) only breaks ties between
-                    # sections that name the subject equally well
-                    f = sum(x in body for x in fac) if facet and r else 0
+                    # sections that name the subject equally well; facets are
+                    # word prefixes ("creat" -> created, creation)
+                    f = sum(_has_word(body, x, prefix=True) for x in fac) if facet and r else 0
                     return (-r, -f)
                 cand.sort(key=rank)  # stable: keeps BM25 order
             picked += cand[:per_report]
