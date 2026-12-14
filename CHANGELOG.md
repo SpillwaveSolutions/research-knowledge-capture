@@ -22,8 +22,6 @@ you:
   SAC, PKC, RKC and DEKC.
 - Four new tests fail on the base branch and pass here. "if", "ie" and "tif"
   still match nothing in notes that say "notify" and "diff".
-- Ranking changes, so this needs a retrieval-lab score (one lever, RKC read)
-  and a Tech Council review before merge.
 
 - Declare OKF v0.3 (planning-board #368). The sample bundle has a root
   `index.md` with `okf_version: "0.3"` and `license: MIT` (validator W125
@@ -52,6 +50,17 @@ Retriever fixes (RKC#60, planning-board #406). What changes for you:
   counts with no stop words. It is now whole-word AND over plain words,
   ranked by BM25 with whole-tree statistics (title x3, id x2, description x2,
   tags, body). Status and trust keys are never scored.
+- **Ticket references stay whole.** `IF-123` used to split into the stop word
+  "if" (dropped) and `123`, so `PR-123` and "if 123 rows" came back as
+  evidence. A reference (letters, hyphen, digits) is now one token in seed
+  search and in section ranking. Seed search requires it, so `IF-999` returns
+  nothing, and `IF-123` does not match `IF-1234`.
+- **A query word the tree holds is matched as written.** Seed search used to
+  fold `tooling` into `tool`, so the query hit every tool page. When the
+  stemmer would shorten a query word and that word occurs as written in the
+  tree, seed search matches the written form. One token replaces one token,
+  so document lengths stay the same. A word the tree does not hold as written
+  still stems, so `tool` still matches tool, tools, and tooling.
 
 ### Methodology
 
@@ -59,6 +68,9 @@ Retriever fixes (RKC#60, planning-board #406). What changes for you:
   substrings ("log" in "catalog", "verified") and stop words match nothing;
   the section tokenizer drops stop words. Two guards pin that trust keys and
   type filters never change scores.
+- `tests/test_reference_tokens.py` keeps `IF-123` as one token and returns
+  nothing for `IF-999`. `test_exact_word_matches_as_written` matches
+  `tooling` only on the page that holds that word.
 - One sample test changed: "false civic alerts" now ranks the
   ResearchQuestion and a Claim above the Finding (all three hold every word);
   the test now asks for the Finding in the top 3.
