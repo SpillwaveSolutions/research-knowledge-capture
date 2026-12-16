@@ -22,8 +22,8 @@ you:
   SAC, PKC, RKC and DEKC.
 - Four new tests fail on the base branch and pass here. "if", "ie" and "tif"
   still match nothing in notes that say "notify" and "diff".
-- Ranking changes, so this needs a retrieval-lab score (one lever, RKC read)
-  and a Tech Council review before merge.
+- Lab-scored under planning-board #406 (one lever, RKC read) and merged
+  2026-12-13 in RKC#62.
 
 - Declare OKF v0.3 (planning-board #368). The sample bundle has a root
   `index.md` with `okf_version: "0.3"` and `license: MIT` (validator W125
@@ -52,6 +52,17 @@ Retriever fixes (RKC#60, planning-board #406). What changes for you:
   counts with no stop words. It is now whole-word AND over plain words,
   ranked by BM25 with whole-tree statistics (title x3, id x2, description x2,
   tags, body). Status and trust keys are never scored.
+- **Ticket references stay whole** (`b923f9a`). The tokenizer split IF-123
+  into the stop word "if" (dropped) and "123", so PR-123 and "if 123 rows"
+  came back as evidence. A reference (letters, hyphen, digits) is now one
+  token, and seed search requires it like a plain word, so IF-999 returns
+  nothing.
+- **A query word matches as written when the tree holds it** (`b562d70`,
+  lab score L4). The stemmer folded "tooling" into "tool", so one query
+  matched 51 nodes instead of 4 and the gold claim fell from rank 1 to 15.
+  A query word the stemmer would shorten, and that occurs as written in the
+  tree, is matched as written. Document lengths and other statistics do not
+  change.
 
 ### Methodology
 
