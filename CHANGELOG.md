@@ -2,8 +2,67 @@
 
 ## Unreleased
 
-Stemming and facet fix (stacked on the #60 retriever fix). What changes for
-you:
+## 0.5.0 (2026-12-16)
+
+Search accuracy release, plus the OKF v0.3 root declaration.
+
+### What changes for you
+
+- **A typo in `--root` is an error now.** Readers used to fall back to the
+  fictional sample bundle and answer from it. They now exit 1 with
+  "knowledge root not found".
+- **Search matches whole words and ranks by BM25.** Stop words such as
+  "the", "if" and "is" no longer match, "log" no longer hits "catalog", and
+  statistics come from the whole tree.
+- **Ticket references stay whole.** IF-123 is one token, so it no longer
+  matches "if 123 rows" or PR-123.
+- **Real stemming.** Porter2 (Snowball English) replaces the old suffix
+  chopper, so "queries"/"query" and "tables"/"table" match. A query word the
+  tree holds as written is still matched as written.
+- **Facets skip look-alike words.** "star" no longer fires on "start", and
+  "commit" no longer fires on "committee".
+- **OKF v0.3 declared at the root.** The sample bundle declares
+  `okf_version: "0.3"`, and ingest writes a root `index.md` when a tree has
+  none.
+
+### Methodology
+
+- **Each search change was scored as its own lever before merge.** The
+  planning-board #406 retrieval lab ran stage 1: a $0 deterministic
+  recall and rank check of the plugin's own `rkc_search.py` on the RKC
+  track, 59 frozen questions. Each query is the two content words with the
+  lowest document frequency. Main and the PR were each run twice
+  (`PYTHONHASHSEED=0`). Verdicts rank INVALID > HARM > PASS > NEUTRAL >
+  HOLD.
+- **RKC#61 first scored HARM, then was fixed and rescored.** RKC#61 (bad
+  root is an error, whole words, stop words, BM25 seeds, IF-123) dropped
+  question sep19 from rank 1 to rank 15, because "tooling" stemmed to
+  "tool". `b562d70` matches a query word as written when the tree holds it.
+  Lever L4 then scored NEUTRAL; the remaining sepd08 change is the intended
+  give/Given fix.
+- **RKC#62 scored NEUTRAL.** Porter2 stemming and the start/committee facet
+  fix (lever L8) scored NEUTRAL.
+- **Porter2 matches the reference.** `okf_stem.py` matches snowballstemmer
+  2.2.0 on all 42,646 words of the Snowball English vocabulary.
+- **Tech Council review.** The scoring plan and every result set went
+  through Tech Council review (Grok, Codex and Claude Opus seats) over many
+  rounds. The final round (9d) passed at 75/100 with 0 blockers.
+- **Model spend: $0.** No LLM judge was run.
+
+### Details
+
+#### OKF v0.3 root declaration
+
+- Declare OKF v0.3 (planning-board #368). The sample bundle has a root
+  `index.md` with `okf_version: "0.3"` and `license: MIT` (validator W125
+  cleared). The conformance baseline drops 34 entries the v0.3 work fixed
+  (37 to 3). The schema registry says "0.3", and a test fails if the sample
+  root stops declaring it. Ingest into a tree with no root `index.md` writes
+  one: `okf_version: "0.3"` and `license: MIT` for an empty tree, `"0.2"`
+  for a tree that already holds notes (the OKF migration raises it once no
+  file is held). An existing root is never touched.
+
+#### Stemming and facet fix (RKC#62, stacked on the retriever fix)
 
 - **Real stemming.** The old suffix chopper stripped "es" before "s", never
   restored a final "e" and dropped "ies" without adding "y", so
@@ -15,7 +74,7 @@ you:
 - **Facets skip other words.** The "star" facet fired on "start" and the
   "commit" facet on "committee". Both now skip those continuations.
 
-### Methodology
+#### Checks
 
 - `okf_stem.py` matches snowballstemmer 2.2.0 on all 42,646 words of
   snowball-data's english/voc.txt. The same file (sha256 8ec784f0) ships in
@@ -25,16 +84,7 @@ you:
 - Lab-scored under planning-board #406 (one lever, RKC read) and merged
   2026-12-13 in RKC#62.
 
-- Declare OKF v0.3 (planning-board #368). The sample bundle has a root
-  `index.md` with `okf_version: "0.3"` and `license: MIT` (validator W125
-  cleared). The conformance baseline drops 34 entries the v0.3 work fixed
-  (37 to 3). The schema registry says "0.3", and a test fails if the sample
-  root stops declaring it. Ingest into a tree with no root `index.md` writes
-  one: `okf_version: "0.3"` and `license: MIT` for an empty tree, `"0.2"`
-  for a tree that already holds notes (the OKF migration raises it once no
-  file is held). An existing root is never touched.
-
-Retriever fixes (RKC#60, planning-board #406). What changes for you:
+#### Retriever fixes (RKC#61, planning-board #406)
 
 - **A wrong `--root` is an error.** `knowledge_root()` used to fall back to
   the plugin's fictional `sample-knowledge` when `--root` had no `research/`
@@ -64,7 +114,7 @@ Retriever fixes (RKC#60, planning-board #406). What changes for you:
   tree, is matched as written. Document lengths and other statistics do not
   change.
 
-### Methodology
+#### Checks
 
 - New tests fail on 0.4.0 and pass here: a bad root errors on every reader;
   substrings ("log" in "catalog", "verified") and stop words match nothing;
@@ -73,8 +123,8 @@ Retriever fixes (RKC#60, planning-board #406). What changes for you:
 - One sample test changed: "false civic alerts" now ranks the
   ResearchQuestion and a Claim above the Finding (all three hold every word);
   the test now asks for the Finding in the top 3.
-- RKC tuning so far ran on the old tokenizer. It is being re-measured under
-  planning-board #406 before a release.
+- RKC tuning so far ran on the old tokenizer. It was re-measured under
+  planning-board #406 before this release (see the release Methodology above).
 
 ## 0.4.0 (2026-12-08)
 
